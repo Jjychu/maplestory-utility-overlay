@@ -74,16 +74,15 @@ internal static class GraphText
     public static string Since(BurstWindow burst, double seconds, ReadCurve total) =>
         "Damage since it started: " + (TableRow.DamageIn(total, burst.Time with { To = seconds }) is { } done ? Of(done, Damage) : "not read");
 
-    /// <summary>A burst's name as short as it stands over the graph: B, M, or O with Origin in it.</summary>
-    public static string Short(BurstKind? kind, bool origin = false)
-    {
-        return origin ? "O" : kind switch { BurstKind.Burst => "B", BurstKind.MiniBurst => "M", _ => "B/M" };
-    }
+    /// <summary>A burst's name as short as it stands over the graph: B1, M1, or B2 (O) with Origin in it.</summary>
+    /// <param name="number">Which of its kind in the whole fight, as in Stats.</param>
+    public static string Short(BurstKind? kind, int number, bool origin = false) => string.Create(Inv,
+        $"{kind switch { BurstKind.Burst => "B", BurstKind.MiniBurst => "M", _ => "B/M" }}{number}{(origin ? " (O)" : "")}");
 
-    /// <summary>What can stand over a burst, from the longest to the shortest: with all of it, without the name, rounded, and without the shares.</summary>
-    public static IReadOnlyList<string> BurstLabels(BurstKind? kind, Amount? damage, Amount? share, bool origin = false, Amount? hpLost = null)
+    /// <summary>What can stand over a burst, from the longest to the shortest: with all of it, without the HP, rounded, without the share, and the name alone.</summary>
+    public static IReadOnlyList<string> BurstLabels(BurstKind? kind, int number, Amount? damage, Amount? share, bool origin = false, Amount? hpLost = null)
     {
-        var name = Short(kind, origin);
+        var name = Short(kind, number, origin);
         if (damage is null)
         {
             return [name];
@@ -91,13 +90,9 @@ internal static class GraphText
         // The share is of the damage logged; the boss's HP lost is from everyone, so each says which it is.
         var part = share is { } s ? string.Create(Inv, $", {s.Value * 100:0}% total") : "";
         var (exact, round) = (Signs(Of(damage, Damage)), Signs(Of(damage, OnScale)));
-        string[] withHp = hpLost is null ? []
-            : [$"{name} {Of(damage, Damage)}{part}, {Signs(Of(hpLost, Percent))} HP", $"{exact}{part}, {Signs(Of(hpLost, Percent))} HP"];
-        if (origin) // said however little room there is
-        {
-            return [.. withHp, $"{name} {Of(damage, Damage)}{part}", $"{name} {exact}", $"{name} {round}", name];
-        }
-        return [.. withHp, $"{name} {Of(damage, Damage)}{part}", exact + part, round + part, round + " …", round];
+        string[] withHp = hpLost is null ? [] : [$"{name} {Of(damage, Damage)}{part}, {Signs(Of(hpLost, Percent))} HP"];
+        // The name is said however little room there is; the colour tells Origin too.
+        return [.. withHp, $"{name} {Of(damage, Damage)}{part}", $"{name} {exact}{part}", $"{name} {round}{part}", $"{name} {round}", name, .. origin ? [Short(kind, number)] : Array.Empty<string>()];
 
         static string Signs(string text) => text.Replace("at least ", "≥", StringComparison.Ordinal).Replace("at most ", "≤", StringComparison.Ordinal);
     }

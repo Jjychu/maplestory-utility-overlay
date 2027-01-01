@@ -18,11 +18,12 @@ internal sealed class FightGraph
     public FightGraph(SavedFight fight, BurstRules? rules = null)
     {
         ArgumentNullException.ThrowIfNull(fight);
-        Fight = fight = SkillCooldowns.WithoutFalseUses(BurstWindows.WithoutFalseUses(fight));
+        Fight = fight = SkillCooldowns.WithoutFalseUses(BurstWindows.WithoutFalseUses(BurstWindows.WithoutOthersIcons(fight)));
         Total = new ReadCurve(fight.Damage.Select(d => new CurvePoint(d.Seconds, d.Damage)), fight.Seconds);
         Hp = new BossPhases(fight.BossHp, fight.Seconds, fight.JoinedPhases, fight.DeletedPhases,
             fight.RestartsRecorded ? [.. fight.Marks.Where(m => m.Type == FightMarkTypes.AnalysisRestarted).Select(m => m.Seconds)] : null, fight.MarkedTransitions);
         Phases = Hp.Times(fight.Seconds);
+        Ignored = fight.IgnoredBursts ?? [];
         Shown = [new Span(0, fight.Seconds)];
         Count(new DpsWay(DpsWay.AtFirst));
         _bars = BarRow.Find(fight);
@@ -91,6 +92,21 @@ internal sealed class FightGraph
     public BossPhases Hp { get; }
 
     public IReadOnlyList<BurstWindow> Bursts { get; private set; }
+
+    /// <summary>Which of its kind each of <see cref="Bursts"/> is in the whole fight, from 1: the same numbers as in Stats.</summary>
+    public IReadOnlyList<int> BurstNumbers => [.. Bursts.Select((b, i) => Bursts.Take(i + 1).Count(o => o.Kind == b.Kind))];
+
+    /// <summary>When the bursts began that the player wants left out of the stats.</summary>
+    public IReadOnlyList<double> Ignored { get; set; }
+
+    /// <summary>The stats leave this burst out: what was done in it counts as done outside of bursts.</summary>
+    public bool IsIgnored(BurstWindow burst) => Ignored.Any(at => IsSame(at, burst.Time.From));
+
+    /// <summary><see cref="Ignored"/> with a burst left out or counted again.</summary>
+    public IReadOnlyList<double> Ignoring(double start, bool ignore) => [.. Ignored.Where(at => !IsSame(at, start)), .. ignore ? [start] : Array.Empty<double>()];
+
+    // No two bursts begin this close to each other.
+    private static bool IsSame(double at, double start) => Math.Abs(at - start) < 0.5;
 
     /// <summary>The times of the bursts whose end wasn't seen: how long they lasted is an estimate.</summary>
     public IReadOnlySet<Span> UnseenEnds { get; private set; } = new HashSet<Span>();

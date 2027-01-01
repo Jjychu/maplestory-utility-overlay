@@ -547,10 +547,10 @@ internal sealed partial class FightGraphView : FrameworkElement
                 Shade(time, colors.Drawn(GraphKeys.Buff(bar.Id)));
             }
         }
-        var bursts = graph.Bursts.Zip(graph.Rows).Where(b => graph.Shows(_options, graph.KeyOf(b.First.Kind, b.First.Time)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
+        var bursts = graph.Bursts.Zip(graph.Rows, graph.BurstNumbers).Where(b => graph.Shows(_options, graph.KeyOf(b.First.Kind, b.First.Time)) && Packed(b.First.Time.To) > Packed(b.First.Time.From)).ToList();
         for (var i = 0; i < bursts.Count; i++)
         {
-            var (burst, row) = bursts[i];
+            var (burst, row, number) = bursts[i];
             Shade(burst.Time, colors.Drawn(graph.KeyOf(burst.Kind, burst.Time)));
             if (Visible(burst.Time) is { } x)
             {
@@ -562,7 +562,7 @@ internal sealed partial class FightGraphView : FrameworkElement
                     dc.Pop();
                 }
                 var end = i + 1 < bursts.Count ? Math.Min(Left + PlotWidth, XOf(bursts[i + 1].First.Time.From) - 6) : Left + PlotWidth;
-                BurstLabel(dc, burst, row, x, end);
+                BurstLabel(dc, burst, number, row, x, end);
             }
         }
         if (_options.IsShown(GraphKeys.NoDamage) && graph.NoDamage.Count > 0)
@@ -591,36 +591,40 @@ internal sealed partial class FightGraphView : FrameworkElement
     }
 
     /// <summary>
-    /// A burst's name with its damage and share before <paramref name="end"/>. Without room for all of it the name goes
-    /// first (the strip's colour tells the kind), then the decimals, then the share.
+    /// A burst's name and number with its damage and share before <paramref name="end"/>. Without room for all of it the HP
+    /// goes first, then the decimals, the share and the damage; the name stays.
     /// </summary>
-    private void BurstLabel(DrawingContext dc, BurstWindow burst, TableRow row, Span x, double end)
+    private void BurstLabel(DrawingContext dc, BurstWindow burst, int number, TableRow row, Span x, double end)
     {
-        var room = end - x.From;
-        if (room < MinText)
+        var origin = _graph!.Origins.Contains(burst.Time);
+        var name = GraphText.Short(burst.Kind, number, origin);
+        // One cut off by the chart's right edge, as at the end of a fight, begins further left if nothing is there.
+        var (from, shortest) = (x.From, Math.Ceiling(Text(GraphText.Short(burst.Kind, number), 12, Ink, FontWeights.SemiBold).Width));
+        if (end >= Left + PlotWidth && end - from < shortest && end - shortest >= (_burstLabels.Count > 0 ? _burstLabels[^1].Place.Right + 6 : Left))
+        {
+            from = end - shortest;
+        }
+        var room = end - from;
+        if (room < Math.Min(MinText, shortest))
         {
             return;
         }
-        var origin = _graph!.Origins.Contains(burst.Time);
-        var name = GraphText.Short(burst.Kind, origin);
-        var labels = GraphText.BurstLabels(burst.Kind, row.Damage, row.Share, origin, row.HpLost);
-        if (_graph.UnseenEnds.Contains(burst.Time))
+        var ignored = _graph.IsIgnored(burst);
+        var labels = ignored ? [$"{name} ignored in Stats", $"{name} ignored", name] : GraphText.BurstLabels(burst.Kind, number, row.Damage, row.Share, origin, row.HpLost);
+        if (!ignored && _graph.UnseenEnds.Contains(burst.Time))
         {
             labels = [$"{labels[0]}, {GraphText.EndNotSeen}", .. labels];
         }
-        var texts = labels.Select((label, i) =>
+        var texts = labels.Select(label =>
         {
-            var made = Text(label, 12, Ink);
-            if (i == 0)
-            {
-                made.SetFontWeight(FontWeights.SemiBold, 0, name.Length);
-            }
+            var made = Text(label, 12, ignored ? TryFindResource("Theme.Muted") as Brush ?? Ink : Ink);
+            made.SetFontWeight(FontWeights.SemiBold, 0, Math.Min(name.Length, label.Length));
             return made;
         }).ToList();
         var text = texts.Find(t => t.Width <= room) ?? texts[^1];
         Trim(text, room);
-        dc.DrawText(text, new Point(x.From, Top - 21));
-        _burstLabels.Add((new Rect(x.From, Top - 24, Math.Max(MinText, Math.Min(room, text.Width)), 24), labels[0]));
+        dc.DrawText(text, new Point(from, Top - 21));
+        _burstLabels.Add((new Rect(from, Top - 24, Math.Max(MinText, Math.Min(room, text.Width)), 24), labels[0]));
     }
 
     // The labels over the bursts and what they say in full.

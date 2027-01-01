@@ -20,7 +20,8 @@ internal static class StatsParts
 {
     public const string
         Sliders = "M2.5,4.5 H9 M12,4.5 H13.5 M9,4.5 A1.5,1.5 0 1 0 12,4.5 A1.5,1.5 0 1 0 9,4.5 M2.5,11.5 H4 M7,11.5 H13.5 M4,11.5 A1.5,1.5 0 1 0 7,11.5 A1.5,1.5 0 1 0 4,11.5",
-        PopOut = "M9.5,2.5 H13.5 V6.5 M13.5,2.5 L7.5,8.5 M12,9.5 V13.5 H2.5 V4 H6.5", PutBack = "M2.5,3 H13.5 V13 H2.5 Z M9.5,3 V13", Cross = "M4,4 L12,12 M12,4 L4,12";
+        PopOut = "M9.5,2.5 H13.5 V6.5 M13.5,2.5 L7.5,8.5 M12,9.5 V13.5 H2.5 V4 H6.5", PutBack = "M2.5,3 H13.5 V13 H2.5 Z M9.5,3 V13", Cross = "M4,4 L12,12 M12,4 L4,12",
+        Ignore = "M2.5,8 A5.5,5.5 0 1 0 13.5,8 A5.5,5.5 0 1 0 2.5,8 M4.2,4.2 L11.8,11.8";
 
     private const double PictureSize = 20;
 

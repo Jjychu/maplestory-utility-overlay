@@ -61,6 +61,11 @@ public interface IFightStore
     {
     }
 
+    /// <summary>Keeps when the bursts began that the stats leave out; null counts them all again. May throw.</summary>
+    void SetIgnoredBursts(string name, IReadOnlyList<double>? starts)
+    {
+    }
+
     /// <summary>Keeps the names of a fight's phases; null takes them all away. May throw.</summary>
     void SetPhaseNames(string name, IReadOnlyList<PhaseName>? phases)
     {
@@ -167,6 +172,9 @@ public sealed class FightFileStore(string folder, Action<string>? recycle = null
 
     public void SetTransitions(string name, IReadOnlyList<HpStretch>? marked) =>
         Set(name, ("markedTransitions", marked is { Count: > 0 } ? JsonSerializer.SerializeToNode(marked, Options) : null));
+
+    public void SetIgnoredBursts(string name, IReadOnlyList<double>? starts) =>
+        Set(name, ("ignoredBursts", starts is { Count: > 0 } ? JsonSerializer.SerializeToNode(starts, Options) : null));
 
     public void SetPhaseNames(string name, IReadOnlyList<PhaseName>? phases) =>
         Set(name, ("phaseNames", phases is { Count: > 0 } ? JsonSerializer.SerializeToNode(phases, Options) : null));

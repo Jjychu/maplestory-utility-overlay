@@ -11,7 +11,7 @@ public class FightCombinerTests
         SavedFight Part(int at, long done, double hp) => new()
         {
             Kind = FightKind.Boss, StartedUtc = start.AddSeconds(at), Seconds = 60, RestartsRecorded = true,
-            Damage = [new(1, done)], BossHp = [new(2, hp)],
+            Damage = [new(1, done)], BossHp = [new(2, hp)], IgnoredBursts = at > 0 ? [30] : null,
         };
 
         var fight = FightCombiner.Combine([Part(0, 200, 90) with { Title = "First" }, Part(100, 50, 40)]);
@@ -20,6 +20,7 @@ public class FightCombinerTests
         Assert.Equal([new DamageReading(1, 200), new DamageReading(101, 250)], fight.Damage);
         Assert.Equal([new HpReading(2, 90), new HpReading(102, 40)], fight.BossHp);
         Assert.Equal(new HpStretch(60, 100), Assert.Single(fight.MarkedTransitions!));
+        Assert.Equal([130], fight.IgnoredBursts!);
         Assert.Contains(fight.Marks, m => m is { Seconds: 100, Type: FightMarkTypes.AnalysisRestarted });
 
         var turned = FightCombiner.Combine([Part(100, 50, 40), Part(0, 200, 90)]); // the later one first: straight on

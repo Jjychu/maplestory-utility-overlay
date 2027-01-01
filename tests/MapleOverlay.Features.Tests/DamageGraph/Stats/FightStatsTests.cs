@@ -65,6 +65,32 @@ public class FightStatsTests
         Assert.Equal(expected.Certainty, actual.Value.Certainty);
     }
 
+    // Ignored bursts
+
+    [Fact]
+    public void An_ignored_burst_is_in_no_number_of_bursts_and_its_time_is_normal()
+    {
+        var graph = Graph(200, Damage((20, 1), (50, 10), (100, 1), (130, 4), (160, 1), (190, 20), (200, 1)), null, Use(20, Burst), Use(25, "a"), Use(100, Burst), Use(160, Burst));
+        var before = Stats(graph);
+        graph.Ignored = graph.Ignoring(20, true);
+
+        var stats = Stats(graph);
+
+        Assert.Equal([2, 3], stats.Bursts.Select(b => b.Number)); // called as before
+        Assert.Equal((1, 20d), (Assert.Single(stats.Ignored).Number, stats.Ignored[0].Time.From));
+        Assert.Equal((2, 60d), (stats.AllBursts!.Count, stats.AllBursts.Seconds));
+        Near(Exact(720), stats.AllBursts.Damage);
+        Assert.Equal((2, 360d, 600d, 120d), (stats.Groups[0].Count, stats.Groups[0].Average, stats.Groups[0].Best, stats.Groups[0].Worst));
+        Assert.Equal((before.Damage, before.Length), (stats.Damage, stats.Length));
+        Near(Exact(720 / before.Damage!.Value.Value), stats.InBursts);
+        Assert.Equal((null, 1, new Span(0, 100)), (stats.Parts[0].Kind, stats.Parts[0].Number, stats.Parts[0].Time));
+        Assert.Equal(1, stats.Parts.Sum(p => p.Share!.Value.Value), 6);
+        Assert.Equal((1, 0), (before.Skills[0].InBurst, stats.Skills[0].InBurst));
+
+        graph.Ignored = graph.Ignoring(20, false);
+        Assert.Equal((3, 0), (Stats(graph).Bursts.Count, Stats(graph).Ignored.Count));
+    }
+
     // Overview
 
     [Fact]

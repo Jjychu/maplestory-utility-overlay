@@ -242,7 +242,7 @@ internal sealed partial class StatsPanel
             {
                 foreach (var burst in kind)
                 {
-                    Row(table, BurstButton(page, burst, ColorOf(page, kind.Key)), FightStats.SumOf([burst], page.Scope.Damage), strong: false,
+                    Row(table, WithIgnore(page, burst, BurstButton(page, burst, ColorOf(page, kind.Key))), FightStats.SumOf([burst], page.Scope.Damage), strong: false,
                         page.Whole.Bursts.FirstOrDefault(b => b.Kind == burst.Kind && b.Number == burst.Number)?.Unseen);
                 }
                 if (kind.Count() > 1)
@@ -274,6 +274,44 @@ internal sealed partial class StatsPanel
             var under = Note(isPast ? "after its first seconds" : $"{lasted}, {rate}");
             under.Margin = new Thickness(16, 0, 0, 2);
             table.Add([name, .. cells], under, NotSeen(unseen));
+        }
+    }
+
+    private DockPanel WithIgnore(StatsPage page, BurstStats burst, Button name)
+    {
+        var whole = page.Whole.Bursts.FirstOrDefault(b => b.Kind == burst.Kind && b.Number == burst.Number) ?? burst;
+        var ignore = IconButton(Ignore, $"Ignore {StatsText.Name(burst.Kind, burst.Number, page.Whole.Bursts)}", "Ignore this burst: it is left out of the burst numbers, and its damage counts as normal time");
+        ignore.SetResourceReference(StyleProperty, "Plain");
+        ignore.SetResourceReference(Control.ForegroundProperty, "Theme.Muted");
+        (ignore.Padding, ignore.Margin, ignore.VerticalAlignment, ignore.Cursor) = (new Thickness(2), default, VerticalAlignment.Center, System.Windows.Input.Cursors.Hand);
+        ((FrameworkElement)ignore.Content).LayoutTransform = new ScaleTransform(0.75, 0.75);
+        ignore.Click += (_, _) => IgnoreWanted?.Invoke(whole.Time.From, true);
+        DockPanel.SetDock(ignore, Dock.Right);
+        return new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Children = { ignore, name } };
+    }
+
+    // Those of the whole fight, whatever is selected, so that they can always be taken back.
+    private void FillIgnored(StatsPage page)
+    {
+        _ignoredList.Children.Clear();
+        _ignored.Visibility = page.Whole.Ignored.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var burst in page.Whole.Ignored)
+        {
+            var name = StatsText.Name(burst.Kind, burst.Number, page.Whole.Ignored);
+            var again = new Button { Content = "Count Again", FontSize = 12, Padding = new Thickness(8, 2, 8, 2), ToolTip = "Count it as a burst in the stats again", VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(again, $"Count {name} Again");
+            again.Click += (_, _) => IgnoreWanted?.Invoke(burst.Time.From, false);
+            DockPanel.SetDock(again, Dock.Right);
+            var swatch = Swatch(ColorOf(page, PartKind.Of(burst)));
+            swatch.Opacity = 0.5;
+            DockPanel.SetDock(swatch, Dock.Left);
+            var about = Text($"at {GraphText.Time(burst.Time.From)}, {StatsText.Lasted(burst.Seconds)}, {StatsText.Short(burst.Damage, GraphText.Damage)}", "Theme.Muted");
+            about.TextWrapping = TextWrapping.Wrap;
+            _ignoredList.Children.Add(new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { again, swatch, new StackPanel { Children = { Text(name), about } } } });
+        }
+        if (page.Whole.Ignored.Count > 0)
+        {
+            _ignoredList.Children.Add(Note("Left out of the burst numbers. Their damage counts as normal time."));
         }
     }
 

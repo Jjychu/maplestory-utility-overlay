@@ -716,17 +716,48 @@ public class FightGraphTests
         Assert.Equal(expected, GraphText.Into(new BurstWindow(BurstKind.Burst, new Span(5, 35)), at));
 
     [Fact]
-    public void A_burst_label_loses_the_name_first_then_decimals_then_the_share()
+    public void Another_characters_burst_icon_makes_no_burst_and_bursts_are_numbered_by_kind()
+    {
+        var fight = Graph(200, null, null, [Use(10, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 10.5, 28), Use(60, Burst),
+            .. Buff(BurstCooldowns.MiniBurstBuff, 113, 116.5).Select(m => m with { Id = BurstCooldowns.MiniBurstBuff + "-character-3" }), Use(120, Mini), .. Buff(BurstCooldowns.MiniBurstBuff, 120.3, 139), Use(170, Burst)]).Fight;
+
+        var own = new FightGraph(fight with { Character = "character-1" });
+        Assert.Equal([10, 60, 120, 170], own.Bursts.Select(b => b.Time.From));
+        Assert.Equal([1, 1, 2, 2], own.BurstNumbers);
+        // No icon of its own was seen: the fight may have been given to another character since.
+        Assert.Equal(5, new FightGraph(fight with { Character = "character-2" }).Bursts.Count);
+    }
+
+    [Theory]
+    [InlineData(Burst, 2.1)]
+    [InlineData(Mini, 2.3)]
+    public void A_burst_pressed_again_at_once_is_one_burst_from_the_later_press(string first, double apart)
+    {
+        var graph = Graph(200, null, null, [Use(20, Burst), Use(80, Mini), Use(140, first), Use(140 + apart, Burst)]);
+
+        Assert.Equal([BurstKind.Burst, BurstKind.MiniBurst, BurstKind.Burst], graph.Bursts.Select(b => b.Kind));
+        Assert.Equal(140 + apart, graph.Bursts[2].Time.From, 3);
+        Assert.Equal([1, 1, 2], graph.BurstNumbers);
+    }
+
+    [Fact]
+    public void A_burst_used_again_later_is_another_burst() =>
+        Assert.Equal([20, 32], Graph(100, null, null, [Use(20, Burst), Use(32, Burst)]).Bursts.Select(b => b.Time.From));
+
+    [Fact]
+    public void A_burst_label_loses_the_decimals_first_then_the_share_and_keeps_its_number()
     {
         Assert.Equal(
-            ["B 214.8T, 19% total", "214.8T, 19% total", "215T, 19% total", "215T …", "215T"],
-            GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact)));
-        Assert.Equal("≥50.9T, 5% total", GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(50.9e12, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast))[1]);
-        Assert.Equal(["M"], GraphText.BurstLabels(BurstKind.MiniBurst, null, null));
-        var withHp = GraphText.BurstLabels(BurstKind.MiniBurst, new Amount(9.7e12, Certainty.Exact), new Amount(0.05, Certainty.Exact), hpLost: new Amount(8, Certainty.Exact));
-        Assert.StartsWith("M 9.7T, 5% total, ", withHp[0]);
+            ["B2 214.8T, 19% total", "B2 214.8T, 19% total", "B2 215T, 19% total", "B2 215T", "B2"],
+            GraphText.BurstLabels(BurstKind.Burst, 2, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact)));
+        Assert.Equal("M1 ≥50.9T, 5% total", GraphText.BurstLabels(BurstKind.MiniBurst, 1, new Amount(50.9e12, Certainty.AtLeast), new Amount(0.05, Certainty.AtLeast))[1]);
+        Assert.Equal(["M3"], GraphText.BurstLabels(BurstKind.MiniBurst, 3, null, null));
+        var withHp = GraphText.BurstLabels(BurstKind.MiniBurst, 1, new Amount(9.7e12, Certainty.Exact), new Amount(0.05, Certainty.Exact), hpLost: new Amount(8, Certainty.Exact));
+        Assert.StartsWith("M1 9.7T, 5% total, ", withHp[0]);
         Assert.EndsWith("% HP", withHp[0]);
-        Assert.All(GraphText.BurstLabels(BurstKind.Burst, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact), origin: true), l => Assert.Equal("O", l.Split(' ')[0].Split('\n')[0]));
+        var withOrigin = GraphText.BurstLabels(BurstKind.Burst, 1, new Amount(214.8e12, Certainty.Exact), new Amount(0.19, Certainty.Exact), origin: true);
+        Assert.All(withOrigin.SkipLast(1), l => Assert.StartsWith("B1 (O)", l));
+        Assert.Equal("B1", withOrigin[^1]);
     }
 
     [Fact]
