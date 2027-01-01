@@ -58,7 +58,10 @@ internal static class BurstWindows
             : fight with { Marks = [.. fight.Marks.Where(m => !BurstCooldowns.IsBurstBuff(m.Id) || IsOwn(m.Id!) || m.Id is BurstCooldowns.BurstBuff or BurstCooldowns.MiniBurstBuff)] };
     }
 
-    /// <summary>The fight without uses of the burst buttons that weren't any, nor the ready that followed each.</summary>
+    /// <summary>
+    /// The fight without uses of the burst buttons that weren't any, nor the ready that followed each, and without a press
+    /// that a burst followed at once (<see cref="BurstCooldowns.PressedAgainWithin"/>).
+    /// </summary>
     public static SavedFight WithoutFalseUses(SavedFight fight)
     {
         var gone = new HashSet<FightMark>();
@@ -73,6 +76,16 @@ internal static class BurstWindows
                     gone.Add(mark);
                 }
                 used = mark.Type == FightMarkTypes.SkillUsed ? mark : null;
+            }
+        }
+        var uses = fight.Marks.Where(m => IsBurstButton(m.Id) && m.Type == FightMarkTypes.SkillUsed && !gone.Contains(m)).OrderBy(m => m.Seconds).ToList();
+        foreach (var (early, again) in uses.Zip(uses.Skip(1)))
+        {
+            // Closer together they are two marks of one use, which Find tells apart.
+            if (again.Id == BurstCooldowns.BurstId && again.Seconds - early.Seconds is var apart
+                && apart > BurstCooldowns.PairWithin.TotalSeconds && apart <= BurstCooldowns.PressedAgainWithin.TotalSeconds)
+            {
+                gone.Add(early);
             }
         }
         return gone.Count == 0 ? fight : fight with { Marks = [.. fight.Marks.Where(m => !gone.Contains(m))] };

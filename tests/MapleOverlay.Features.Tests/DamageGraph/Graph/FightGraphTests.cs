@@ -728,6 +728,22 @@ public class FightGraphTests
         Assert.Equal(5, new FightGraph(fight with { Character = "character-2" }).Bursts.Count);
     }
 
+    [Theory]
+    [InlineData(Burst, 2.1)]
+    [InlineData(Mini, 2.3)]
+    public void A_burst_pressed_again_at_once_is_one_burst_from_the_later_press(string first, double apart)
+    {
+        var graph = Graph(200, null, null, [Use(20, Burst), Use(80, Mini), Use(140, first), Use(140 + apart, Burst)]);
+
+        Assert.Equal([BurstKind.Burst, BurstKind.MiniBurst, BurstKind.Burst], graph.Bursts.Select(b => b.Kind));
+        Assert.Equal(140 + apart, graph.Bursts[2].Time.From, 3);
+        Assert.Equal([1, 1, 2], graph.BurstNumbers);
+    }
+
+    [Fact]
+    public void A_burst_used_again_later_is_another_burst() =>
+        Assert.Equal([20, 32], Graph(100, null, null, [Use(20, Burst), Use(32, Burst)]).Bursts.Select(b => b.Time.From));
+
     [Fact]
     public void A_burst_label_loses_the_decimals_first_then_the_share_and_keeps_its_number()
     {

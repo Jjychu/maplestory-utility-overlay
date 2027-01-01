@@ -55,4 +55,10 @@ internal static class BurstCooldowns
 
     /// <summary>Two slots that go dark within this of each other went dark from one use.</summary>
     public static readonly TimeSpan PairWithin = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>
+    /// A burst seen used this soon after either burst button was pressed again: the first press came a moment too early and
+    /// used the mini burst. Seen up to 2.3 s apart in saved fights. The later one counts.
+    /// </summary>
+    public static readonly TimeSpan PressedAgainWithin = TimeSpan.FromSeconds(4);
 }
