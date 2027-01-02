@@ -75,7 +75,7 @@ In 1.0.0-beta.8:
 - Classes whose skill or buff icons look very similar might run into issues, with one icon taken for another.
 - The damage graph has had little use in real fights, so a use or a phase can be missed or counted wrongly. You can rename, merge and delete phases by hand.
 - The banner styles and Edit Layout tools have been little tried in game.
-- Most moving glows are drawn in a new way in this beta, and some look a little different. Most of them, Play Once, and Smooth or Choppy have not been tried in game yet.
+- Most moving glows are drawn in a new way in this beta, and some look a little different. They looked right in a first boss fight, but not every style has been tried in game, nor have Play Once and Choppy.
 - Grouping saved fights by character and boss is new in this beta and has had little use.
 - Setting up what to look for on a video has had little use. Ascent and Ring of Restraint picked that way haven't been checked on a real recording yet, and the window uses a lot of memory while it is open.
 - A mini-game with its own HP bar between boss phases shows up as a jump in the boss HP line.
