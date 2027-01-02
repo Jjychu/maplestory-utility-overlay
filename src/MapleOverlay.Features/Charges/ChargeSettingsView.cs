@@ -562,7 +562,17 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
             (alert.GlowTracker, alert.GlowGame), v => (alert.GlowTracker, alert.GlowGame) = v);
         var styles = GlowStyles.All.Where(s => !HiddenEffects.IsHidden(s.Style) || s.Style == alert.GlowStyle)
             .Select(s => (s.Label, (GlowStyle?)s.Style));
-        var style = Choice([("Default", null), .. styles], alert.GlowStyle, v => alert.GlowStyle = v);
+        var animation = new SettingRow("Animation", Choice([("Loop", false), ("Play Once", true)], alert.GlowPlayOnce, v => alert.GlowPlayOnce = v))
+        {
+            ToolTip = "Loop starts the animation over and over. Play Once runs it once, then holds how it ends, mostly the glow round the edge.",
+        };
+        void ShowAnimation() => animation.Visibility = GlowStyles.CanPlayOnce(alert.GlowStyle) ? Visibility.Visible : Visibility.Collapsed;
+        ShowAnimation();
+        var style = Choice([("Default", null), .. styles], alert.GlowStyle, v =>
+        {
+            alert.GlowStyle = v;
+            ShowAnimation();
+        });
         var speed = new NumberBox
         {
             Minimum = AlertSettings.MinGlowSpeedPercent, Maximum = AlertSettings.MaxGlowSpeedPercent, SmallChange = 1, Unit = "%",
@@ -576,6 +586,7 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
         {
             Children = { new SettingHeading("Appearance"), new SettingRow("Where", where), new SettingRow("Style", style),
                 new SettingRow("Speed", new SliderBox(speed)) { ToolTip = "How fast the moving glow styles go. The soft glow does not move." },
+                animation,
             },
         };
         if (colors is not null)

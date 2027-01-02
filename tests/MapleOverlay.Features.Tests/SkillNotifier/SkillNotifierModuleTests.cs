@@ -401,6 +401,25 @@ public class SkillNotifierModuleTests
     }
 
     [Fact]
+    public void A_glow_that_plays_once_goes_to_the_glow_and_is_saved()
+    {
+        StartModule();
+        var skill = _module.Settings.AddSkill("A")!;
+        Assert.False(skill.GlowPlayOnce);
+        Assert.False(skill.OffersGlowPlayOnce);
+        skill.GlowStyle = GlowStyle.SpellCircle;
+        Assert.True(skill.OffersGlowPlayOnce);
+
+        skill.GlowPlayOnce = true;
+        var saved = System.Text.Json.JsonSerializer.Deserialize<WatchedSkill>(System.Text.Json.JsonSerializer.Serialize(skill))!;
+        _images.Set(skill.Id, Cell(CellR));
+        Publish(new SkillReady(skill.Id, _clock.Now));
+
+        Assert.True(saved.GlowPlayOnce);
+        Assert.True(Assert.Single(_alerts.GlowTunings)!.PlayOnce);
+    }
+
+    [Fact]
     public void A_new_skill_starts_with_the_built_in_glow_whatever_was_saved_as_the_default_before()
     {
         _alerts.DefaultGlowStyle = GlowStyle.Orbit;

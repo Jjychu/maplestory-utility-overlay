@@ -140,6 +140,11 @@ public static class GlowStyles
         (GlowStyle.FrozenOver, "Frozen over"),
     ];
 
+    /// <summary>Whether <paramref name="style"/> has an end: it can play once and then hold what it ends on, mostly the glow round the edge, instead of starting over.</summary>
+    public static bool CanPlayOnce(GlowStyle? style) =>
+        style is GlowStyle.SpellCircle or GlowStyle.CollapsingStar or GlowStyle.FrozenOver or GlowStyle.ChaosBurst or GlowStyle.Vortex or GlowStyle.InkCircle
+            or GlowStyle.ConfettiBurst or GlowStyle.ShineSweep or GlowStyle.LockOn or GlowStyle.Radiate or GlowStyle.ThinRipples;
+
     /// <summary>The heading the lists show a style under.</summary>
     public static string Group(GlowStyle style) => style switch
     {

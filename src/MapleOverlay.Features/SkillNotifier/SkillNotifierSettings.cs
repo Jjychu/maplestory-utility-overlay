@@ -77,6 +77,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private double _glowIntensity = new AlertSettings().FlashIntensity;
     private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
     private int _glowSpeedPercent = AlertSettings.DefaultGlowSpeedPercent;
+    private bool _glowPlayOnce;
     private bool _isCalibrated;
     private GlowStyle? _glowStyle;
     private bool _legacyGlowUntilUsed;
@@ -496,6 +497,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 _glowStyle = value is { } s && !Enum.IsDefined(s) ? null : value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowStyle)));
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GlowStyleChoice)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OffersGlowPlayOnce)));
             }
         }
     }
@@ -538,6 +540,15 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         get => _glowSpeedPercent;
         set => Set(ref _glowSpeedPercent, Math.Clamp(value, AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent));
     }
+
+    /// <summary>Play the glow once, then hold the glow round the edge (only the styles that <see cref="GlowStyles.CanPlayOnce"/>).</summary>
+    public bool GlowPlayOnce { get => _glowPlayOnce; set => Set(ref _glowPlayOnce, value); }
+
+    /// <summary>Whether the page offers <see cref="GlowPlayOnce"/>.</summary>
+    [JsonIgnore]
+    public bool OffersGlowPlayOnce => GlowStyles.CanPlayOnce(GlowStyle);
+
+    bool? IGlowPreviewChoice.GlowPlayOnce => GlowPlayOnce;
 
     /// <summary>Flash the edges of the whole game screen, with or without the cell <see cref="Glow"/>.</summary>
     public bool BorderGlow
@@ -1020,6 +1031,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         GlowIntensity = from.GlowIntensity;
         GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
         GlowSpeedPercent = from.GlowSpeedPercent;
+        GlowPlayOnce = from.GlowPlayOnce;
         GlowOnSkipOnly = from.GlowOnSkipOnly;
         ResetsMidCooldown = from.ResetsMidCooldown;
         BorderGlow = from.BorderGlow;
@@ -1066,7 +1078,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         "Sound" => string.Join("|", SoundPath, SoundVolume, string.Join(",", SoundLeads), WarnSoundPath, WarnSoundVolume,
             TickSound, TickSoundPath, TickSoundVolume, ReadySoundOff),
         "Glow" => string.Join("|", GlowColor, GlowStyle, HasOwnGlow, GlowMilliseconds, GlowIntensity,
-            GlowStopFadeMilliseconds, GlowSpeedPercent, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
+            GlowStopFadeMilliseconds, GlowSpeedPercent, GlowPlayOnce, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
         _ => string.Join("|", BorderOnSkipOnly, ResetsMidCooldown, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
             BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderCycles, BorderAfter, BorderBarPercent, BorderRepeat, BorderCorners, BorderSizePercent, BorderSides, BorderArea, BorderChoppy, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderPatternSpeed, BorderInBurst, BorderInMiniBurst,
@@ -1107,6 +1119,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 GlowIntensity = from.GlowIntensity;
                 GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
                 GlowSpeedPercent = from.GlowSpeedPercent;
+        GlowPlayOnce = from.GlowPlayOnce;
                 GlowOnSkipOnly = from.GlowOnSkipOnly;
                 ResetsMidCooldown = from.ResetsMidCooldown; // shown on both the Glow and Screen glow tabs
                 GlowLeadSeconds = from.GlowLeadSeconds;
@@ -1154,6 +1167,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         GlowIntensity = shared.Intensity;
         GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
         GlowSpeedPercent = shared.SpeedPercent;
+        GlowPlayOnce = shared.PlayOnce;
         HasOwnGlow = true;
     }
 

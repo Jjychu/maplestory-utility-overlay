@@ -68,6 +68,9 @@ internal sealed class CompositionGlowWindow : NativeWindow, IGlowWindow
     /// <summary>Whether its parts hold still between steps (for tests).</summary>
     internal bool IsChoppy => _choppy;
 
+    /// <summary>Whether something in it goes on for as long as it is up (for tests).</summary>
+    internal bool GoesOn => _look?.GoesOn == true;
+
     public bool IsVisible => Handle != IntPtr.Zero;
 
     public event EventHandler? Closed;
@@ -197,6 +200,9 @@ internal sealed class CompositionLook(ContainerVisual root) : IDisposable
     }
 
     private readonly List<(CompositionObject Part, string Property, PlayTime Time)> _played = [];
+
+    /// <summary>Whether a part plays over and over (for tests).</summary>
+    internal bool GoesOn => _played.Any(p => p.Time.Forever);
 
     /// <summary>Starts <paramref name="animation"/> of a part. Every animation of a look has to start here, else a choppy glow has a part that isn't.</summary>
     public void Start(CompositionObject part, string property, KeyFrameAnimation animation)

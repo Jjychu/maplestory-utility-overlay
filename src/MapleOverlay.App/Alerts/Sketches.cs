@@ -87,22 +87,33 @@ internal static partial class Sketches
 
     // ----- icons -----
 
-    public static SketchElement Icon(GlowStyle style, AlertColor color, double cell, double margin, double speed)
+    public static SketchElement Icon(GlowStyle style, AlertColor color, double cell, double margin, double speed, bool once = false)
     {
-        var draw = IconLook(style, color, cell, margin);
-        double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => null };
+        once &= GlowStyles.CanPlayOnce(style);
+        var draw = IconLook(style, color, cell, margin, once);
+        double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => once ? LastMoment(style) : null };
         return new SketchElement(
             (x, _, t) => draw(x, t),
             settle, repeat: false, frameRate: style == GlowStyle.SpeedLines ? 12 : AlertAnimations.FrameRate, speed: speed);
     }
 
-    /// <summary>One moment of an icon look (for tests).</summary>
-    internal static void DrawIcon(DrawingContext x, GlowStyle style, AlertColor color, double cell, double margin, double t) => IconLook(style, color, cell, margin)(x, t);
+    /// <summary>The moment of its first round that a look which plays once stays at.</summary>
+    internal static double LastMoment(GlowStyle style) => style switch
+    {
+        GlowStyle.FrozenOver => 2.5, // the ice has shattered
+        GlowStyle.ChaosBurst => 2.15, // the slashes are gone
+        GlowStyle.InkCircle => 2.4, // the circle is painted, and would now fade
+        GlowStyle.Vortex => VortexEnd,
+        _ => IconEnd,
+    };
 
-    private static Action<DrawingContext, double> IconLook(GlowStyle style, AlertColor color, double cell, double margin)
+    /// <summary>One moment of an icon look (for tests).</summary>
+    internal static void DrawIcon(DrawingContext x, GlowStyle style, AlertColor color, double cell, double margin, double t, bool once = false) => IconLook(style, color, cell, margin, once)(x, t);
+
+    private static Action<DrawingContext, double> IconLook(GlowStyle style, AlertColor color, double cell, double margin, bool once)
     {
         var c = new Paint(color.R, color.G, color.B);
-        Action<DrawingContext, double> draw = IconLayers(style, c, margin / cell) is { } layers ? InCells(cell, (x, t) => DrawLayers(x, layers, t)) : style switch
+        Action<DrawingContext, double> draw = IconLayers(style, c, margin / cell, once) is { } layers ? InCells(cell, (x, t) => DrawLayers(x, layers, t)) : style switch
         {
             GlowStyle.BladeCuts => (x, t) => CutIcon(x, cell, margin, t / 0.5, c),
             GlowStyle.Constellation => (x, t) => ConstellationIcon(x, cell, margin, t / 0.6, c),
