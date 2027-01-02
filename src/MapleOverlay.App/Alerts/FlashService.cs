@@ -372,7 +372,7 @@ internal sealed partial class FlashService : IFlashService
     private void ShowBorder(PixelRect bounds, AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
     {
         // Its own fade is how fast it goes if the skill is used.
-        var window = Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat, look.PatternSpeed, look.Corners, look.SizePercent, look.Sides), look.FadeMilliseconds);
+        var window = Composed(bounds, color, look) ?? Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat, look.PatternSpeed, look.Corners, look.SizePercent, look.Sides), look.FadeMilliseconds);
         _borders.Add(window);
         Track(window, b => b);
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
@@ -384,6 +384,46 @@ internal sealed partial class FlashService : IFlashService
             }
         };
         window.Fade(animation);
+    }
+
+    /// <summary>Off, WPF draws every moving glow (to measure one against the other).</summary>
+    internal static bool UseComposition { get; set; } = true;
+
+    private static bool _compositionFailed;
+
+    /// <summary>A screen glow that Windows moves, or null if its look has to be drawn by WPF, or Windows can't show it.</summary>
+    /// <param name="make">Makes the look instead of <see cref="ScreenBorder.Composed"/> (for tests).</param>
+    internal static CompositionGlowWindow? Composed(
+        PixelRect bounds, AlertColor color, ScreenGlowLook look, Func<CompositionStage, PixelRect, CompositionLook>? make = null)
+    {
+        if (!UseComposition || (make ?? ScreenBorder.Composed(color, look.Pattern, look.Repeat, look.PatternSpeed, look.Corners)) is not { } build)
+        {
+            return null;
+        }
+        for (var again = false; ; again = true)
+        {
+            var start = PerfProbe.Start();
+            try
+            {
+                var window = new CompositionGlowWindow(bounds, build) { StopFadeMilliseconds = look.FadeMilliseconds };
+                PerfProbe.Stop("glow.window-create-show", start);
+                return window;
+            }
+            catch (Exception ex)
+            {
+                CompositionStage.Drop(); // its graphics device may be gone: a new one may work
+                if (!again)
+                {
+                    continue;
+                }
+                if (!_compositionFailed)
+                {
+                    _compositionFailed = true;
+                    Trace.TraceWarning($"Windows could not show a moving glow, so WPF draws them: {ex.Message}");
+                }
+                return null;
+            }
+        }
     }
 
     private void CancelBorderCore()

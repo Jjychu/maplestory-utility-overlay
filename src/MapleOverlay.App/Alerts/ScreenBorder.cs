@@ -9,7 +9,7 @@ using MapleOverlay.Core.Alerts;
 namespace MapleOverlay.App.Alerts;
 
 /// <summary>The screen border flash: colour coming in from all four edges, like the game's own skip effect.</summary>
-internal static class ScreenBorder
+internal static partial class ScreenBorder
 {
     /// <summary>How far the colour reaches in, as a share of the screen's height (top and bottom) or width (sides).</summary>
     public const double TopShare = 0.18;
@@ -471,50 +471,67 @@ internal static class ScreenBorder
 
     private const double BloomSeconds = 3.4;
 
-    /// <summary>Blossoms in the four corners: each opens with a turn, one after another, and stays; or, repeating, they all fade and start over.</summary>
-    private static Grid CornerBlooms(AlertColor color, bool repeat, int corners) => Sized((canvas, width, height) =>
+    /// <summary>The share of <see cref="BloomSeconds"/> in which a blossom opens.</summary>
+    private const double BloomOpening = 0.35;
+
+    /// <summary>One blossom: where its middle is, whether it is the lighter of the two, and when it starts to open (share of <see cref="BloomSeconds"/>).</summary>
+    internal readonly record struct Bloom(Point At, double Radius, bool Light, double Delay);
+
+    /// <summary>The blossoms of the picked <paramref name="corners"/> on a screen of this size, those further back first.</summary>
+    internal static IEnumerable<Bloom> Blooms(double width, double height, int corners)
     {
-        var c = Color.FromRgb(color.R, color.G, color.B);
         var random = new Random(2);
         // Where each sits, in from its corner, and its size: all as shares of the height. The big one is in the corner itself.
         (double In, double Down, double Radius)[] spots =
             [(0.03, 0.03, 0.09), (0.14, 0.04, 0.055), (0.04, 0.15, 0.06), (0.25, 0.03, 0.035), (0.03, 0.27, 0.035), (0.13, 0.13, 0.04)];
-        var brushes = new[] { Blossom(c), Blossom(GlowVisuals.Lighten(c, 0.45)) };
         var all = new[] { (false, false), (true, false), (true, true), (false, true) };
         foreach (var (right, bottom) in all.Where((_, i) => (corners & (1 << i)) != 0))
         {
             for (var i = 0; i < BloomsPerCorner; i++)
             {
                 var (inward, down, share) = spots[i];
-                var radius = height * share;
                 var at = new Point(right ? width - inward * height : inward * height, bottom ? height - down * height : down * height);
-                var flower = new System.Windows.Shapes.Path { Data = new EllipseGeometry(new Point(0, 0), radius, radius), Fill = brushes[i % 2] };
-                var grow = new ScaleTransform(0, 0);
-                var turn = new RotateTransform();
-                flower.RenderTransform = new TransformGroup { Children = { grow, turn, new TranslateTransform(at.X, at.Y) } };
-                canvas.Children.Add(flower);
+                yield return new Bloom(at, height * share, i % 2 == 1, i * 0.08 + random.NextDouble() * 0.05);
+            }
+        }
+    }
 
-                var delay = i * 0.08 + random.NextDouble() * 0.05;
-                double Open(double p)
-                {
-                    var t = Math.Clamp((p - delay) / 0.35, 0, 1);
-                    return t * t * (3 - 2 * t);
-                }
-                if (repeat)
-                {
-                    Loop(grow, ScaleTransform.ScaleXProperty, BloomSeconds, 0, Open);
-                    Loop(grow, ScaleTransform.ScaleYProperty, BloomSeconds, 0, Open);
-                    Loop(turn, RotateTransform.AngleProperty, BloomSeconds, 0, p => -80 * (1 - Open(p)));
-                    Loop(flower, UIElement.OpacityProperty, BloomSeconds, 0, p => p < 0.88 ? 1 : Math.Max(0, 1 - (p - 0.88) / 0.12));
-                }
-                else
-                {
-                    var (wait, opening) = (TimeSpan.FromSeconds(delay * BloomSeconds), TimeSpan.FromSeconds(0.35 * BloomSeconds));
-                    turn.Angle = -80;
-                    Once(grow, ScaleTransform.ScaleXProperty, 0, 1, wait, opening);
-                    Once(grow, ScaleTransform.ScaleYProperty, 0, 1, wait, opening);
-                    Once(turn, RotateTransform.AngleProperty, -80, 0, wait, opening);
-                }
+    /// <summary>How far a repeating blossom is open, <paramref name="p"/> (0 to 1) of the way through.</summary>
+    private static double BloomOpen(double p, double delay)
+    {
+        var t = Math.Clamp((p - delay) / BloomOpening, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    /// <summary>How strong a repeating blossom is then: they all fade at the end.</summary>
+    private static double BloomStrength(double p) => p < 0.88 ? 1 : Math.Max(0, 1 - (p - 0.88) / 0.12);
+
+    /// <summary>Blossoms in the four corners: each opens with a turn, one after another, and stays; or, repeating, they all fade and start over.</summary>
+    private static Grid CornerBlooms(AlertColor color, bool repeat, int corners) => Sized((canvas, width, height) =>
+    {
+        var c = Color.FromRgb(color.R, color.G, color.B);
+        var brushes = new[] { Blossom(c), Blossom(GlowVisuals.Lighten(c, 0.45)) };
+        foreach (var (at, radius, light, delay) in Blooms(width, height, corners))
+        {
+            var flower = new System.Windows.Shapes.Path { Data = new EllipseGeometry(new Point(0, 0), radius, radius), Fill = brushes[light ? 1 : 0] };
+            var grow = new ScaleTransform(0, 0);
+            var turn = new RotateTransform();
+            flower.RenderTransform = new TransformGroup { Children = { grow, turn, new TranslateTransform(at.X, at.Y) } };
+            canvas.Children.Add(flower);
+            if (repeat)
+            {
+                Loop(grow, ScaleTransform.ScaleXProperty, BloomSeconds, 0, p => BloomOpen(p, delay));
+                Loop(grow, ScaleTransform.ScaleYProperty, BloomSeconds, 0, p => BloomOpen(p, delay));
+                Loop(turn, RotateTransform.AngleProperty, BloomSeconds, 0, p => -80 * (1 - BloomOpen(p, delay)));
+                Loop(flower, UIElement.OpacityProperty, BloomSeconds, 0, BloomStrength);
+            }
+            else
+            {
+                var (wait, opening) = (TimeSpan.FromSeconds(delay * BloomSeconds), TimeSpan.FromSeconds(BloomOpening * BloomSeconds));
+                turn.Angle = -80;
+                Once(grow, ScaleTransform.ScaleXProperty, 0, 1, wait, opening);
+                Once(grow, ScaleTransform.ScaleYProperty, 0, 1, wait, opening);
+                Once(turn, RotateTransform.AngleProperty, -80, 0, wait, opening);
             }
         }
     });
