@@ -145,7 +145,7 @@ The six that draw in and then hold still (Blade cuts, Constellation, Blossom bra
 - **A group of parts that fades as one costs the graphics card a lot, also when it is small:** Diamond dust in 32 small fading clumps took 16.5, as single parts 1.7.
 - **The two talismans and Chaos burst open slower than with WPF** (up to 0.1 s more on the UI thread), as all their pictures are drawn first.
 - **What looks different:** Constellation drift's chain sways as one; Mist slides and doesn't change shape; Talisman burst breaks into 40 shards instead of 80; the claws have no bright picture as they land; Collapsing star's dust comes in 24 swirls; Spell circle lights up in pieces; Diamond dust has 72 stars that twinkle more often. The rest is the same by eye on pictures of the screen. The looks go round the same few seconds again where WPF's drew new random numbers.
-- **Choppy on purpose saves nothing:** Bloom and Petal gust held still between 12 or 20 steps a second cost the same as at the full rate (`dwm.exe` 39.4 and 45.0 at 12, 38.5 and 40.9 at the full rate). So a frame rate setting would be for the look only.
+- **Choppy on purpose saves nothing:** Bloom and Petal gust held still between 12 or 20 steps a second cost the same as at the full rate (`dwm.exe` 39.4 and 45.0 at 12, 38.5 and 40.9 at the full rate). So a frame rate setting would be for the look only. One was added for that, for each layer of a screen effect: Smooth or Choppy (2027-01-02 row in decisions.md).
 - **Not checked:** these 14 in a fight, and the game's frame rate with them.
 
 ## Scope

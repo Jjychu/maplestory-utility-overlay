@@ -411,7 +411,7 @@ internal sealed partial class FlashService : IFlashService
             var start = PerfProbe.Start();
             try
             {
-                var window = new CompositionGlowWindow(bounds, build) { StopFadeMilliseconds = look.FadeMilliseconds };
+                var window = new CompositionGlowWindow(bounds, build, look.Choppy) { StopFadeMilliseconds = look.FadeMilliseconds };
                 PerfProbe.Stop("glow.window-create-show", start);
                 return window;
             }

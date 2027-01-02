@@ -37,6 +37,7 @@ public class ScreenEffectPresetsTests
         public int SizePercent { get => _first.SizePercent; set => _first.SizePercent = value; }
         public int Sides { get => _first.Sides; set => _first.Sides = value; }
         public ScreenGlowArea Area { get => _first.Area; set => _first.Area = value; }
+        public bool Choppy { get => _first.Choppy; set => _first.Choppy = value; }
         public double LeadSeconds { get => _first.LeadSeconds; set => _first.LeadSeconds = value; }
     }
 

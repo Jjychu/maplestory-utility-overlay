@@ -18,6 +18,7 @@ internal sealed class CompositionGlowWindow : NativeWindow, IGlowWindow
 {
     private readonly HwndSource _keepsAnimationsRunning = GlowStrength.KeepAnimationsRunning();
     private readonly Func<CompositionStage, PixelRect, CompositionLook> _build;
+    private readonly bool _choppy;
     private readonly GlowStrength _strength;
     private readonly CompositionStage _stage;
     private readonly DesktopWindowTarget? _target;
@@ -27,9 +28,10 @@ internal sealed class CompositionGlowWindow : NativeWindow, IGlowWindow
 
     /// <summary>Opens the window at <paramref name="bounds"/>, still fully see-through: <see cref="Fade"/> brings it up. Throws if Windows can't.</summary>
     /// <param name="build">Makes the look for a window of this size; called again for a new size.</param>
-    public CompositionGlowWindow(PixelRect bounds, Func<CompositionStage, PixelRect, CompositionLook> build)
+    /// <param name="choppy">Its parts hold still between 20 steps a second (<see cref="CompositionLook.HoldBetweenSteps"/>).</param>
+    public CompositionGlowWindow(PixelRect bounds, Func<CompositionStage, PixelRect, CompositionLook> build, bool choppy = false)
     {
-        _build = build;
+        (_build, _choppy) = (build, choppy);
         _strength = new GlowStrength(SetStrength);
         try
         {
@@ -62,6 +64,9 @@ internal sealed class CompositionGlowWindow : NativeWindow, IGlowWindow
 
     /// <summary>Whether it still holds pictures and animations (for tests).</summary>
     internal bool HoldsLook => _look is not null;
+
+    /// <summary>Whether its parts hold still between steps (for tests).</summary>
+    internal bool IsChoppy => _choppy;
 
     public bool IsVisible => Handle != IntPtr.Zero;
 
@@ -114,6 +119,18 @@ internal sealed class CompositionGlowWindow : NativeWindow, IGlowWindow
     private void Draw(PixelRect bounds)
     {
         var look = _build(_stage, bounds);
+        if (_choppy)
+        {
+            try
+            {
+                look.HoldBetweenSteps();
+            }
+            catch
+            {
+                look.Dispose();
+                throw;
+            }
+        }
         look.Fade(_opacity);
         _target!.Root = look.Root;
         DropLook();
@@ -179,6 +196,49 @@ internal sealed class CompositionLook(ContainerVisual root) : IDisposable
         }
     }
 
+    private readonly List<(CompositionObject Part, string Property, PlayTime Time)> _played = [];
+
+    /// <summary>Starts <paramref name="animation"/> of a part. Every animation of a look has to start here, else a choppy glow has a part that isn't.</summary>
+    public void Start(CompositionObject part, string property, KeyFrameAnimation animation)
+    {
+        part.StartAnimation(property, animation); // the part has its own copy
+        _played.Add((part, property, new PlayTime(animation.Duration.TotalSeconds, animation.DelayTime.TotalSeconds, animation.IterationBehavior == AnimationIterationBehavior.Forever)));
+    }
+
+    /// <summary>
+    /// Makes all parts hold still between <see cref="PlayTime.StepsPerSecond"/> steps a second, for the look only. The animations stay as they are, but no
+    /// longer run by themselves: one clock counts the steps since the glow opened, and how far each animation is follows from it. So
+    /// whatever the length of their rounds, all parts step in the same picture of the screen and never drift off that. Throws if Windows can't.
+    /// </summary>
+    public void HoldBetweenSteps()
+    {
+        const int hour = 3600 * PlayTime.StepsPerSecond; // longer than any glow is up
+        var compositor = Root.Compositor;
+        var clock = Hold(compositor.CreatePropertySet());
+        clock.InsertScalar("Steps", 0);
+        using var linear = compositor.CreateLinearEasingFunction();
+        using var count = compositor.CreateScalarKeyFrameAnimation();
+        count.InsertKeyFrame(0, 0);
+        count.InsertKeyFrame(1, hour, linear);
+        count.Duration = TimeSpan.FromHours(1);
+        count.IterationBehavior = AnimationIterationBehavior.Forever;
+        using var round = compositor.CreateExpressionAnimation(PlayTime.RoundExpression);
+        using var once = compositor.CreateExpressionAnimation(PlayTime.OnceExpression);
+        foreach (var (part, property, time) in _played)
+        {
+            // Not to be disposed, also not with the look: closing a controller ends the whole process a moment later, inside Windows
+            // (0xC0000409, within some tens of glows). Left alone it goes with its part.
+            var controller = part.TryGetAnimationController(property) ?? throw new InvalidOperationException($"{property} can't be held still");
+            controller.Pause();
+            var progress = time.Forever ? round : once;
+            progress.SetReferenceParameter("clock", clock);
+            progress.SetScalarParameter("wait", (float)time.WaitSteps);
+            progress.SetScalarParameter("share", (float)time.ShareOfStep);
+            controller.StartAnimation("Progress", progress);
+        }
+        clock.StartAnimation("Steps", count);
+    }
+
     /// <summary>Lets go of <paramref name="item"/> when the look goes.</summary>
     public T Hold<T>(T item) where T : IDisposable
     {
@@ -195,4 +255,22 @@ internal sealed class CompositionLook(ContainerVisual root) : IDisposable
         }
         Root.Dispose();
     }
+}
+
+/// <summary>How long an animation takes, what it waits before it, in real seconds, and whether it plays over and over; and where a choppy glow has it.</summary>
+internal readonly record struct PlayTime(double Seconds, double Wait, bool Forever)
+{
+    /// <summary>As often as WPF draws the moving glows (<see cref="ScreenBorder.FrameRate"/>).</summary>
+    public const int StepsPerSecond = ScreenBorder.FrameRate;
+
+    // A step comes a tenth of a step early: on a screen of 60 or 120 pictures a second it would otherwise fall just on a picture, now and then on the next.
+    private const string Step = "Floor(clock.Steps + 0.1)";
+
+    /// <summary>How far an animation is (0 to 1) as Windows works it out: one that goes round, and one that plays once.</summary>
+    public const string RoundExpression = $"Mod({Step} * share, 1)", OnceExpression = $"Clamp(({Step} - wait) * share, 0, 1)";
+
+    /// <summary>The share of the animation that one step is.</summary>
+    public double ShareOfStep => 1 / (Seconds * StepsPerSecond);
+
+    public double WaitSteps => Wait * StepsPerSecond;
 }

@@ -288,6 +288,12 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.Area = value;
     }
 
+    public bool Choppy
+    {
+        get => _look.Choppy;
+        set => _look.Choppy = value;
+    }
+
     public bool Repeat
     {
         get => _look.Repeat;

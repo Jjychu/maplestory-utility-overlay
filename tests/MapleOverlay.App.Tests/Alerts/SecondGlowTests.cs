@@ -200,6 +200,33 @@ public class SecondGlowTests
         });
     }
 
+    [Fact]
+    public void Smooth_or_choppy_is_picked_for_each_layer_that_windows_moves()
+    {
+        StaThread.Run(() =>
+        {
+            var glow = new Glow { Pattern = ScreenGlowPattern.Rain };
+            glow.Layer.Enabled = true;
+            glow.Layer.Pattern = ScreenGlowPattern.Aurora;
+            var view = new ScreenGlowOptionsView(glow, new Recent());
+            view.Pick(0);
+
+            Assert.Equal((true, false), (view.OffersChoppy, view.ChoppyShown));
+            Picture(view, "movement-smooth.png");
+            view.PickChoppy(true);
+            Assert.Equal((true, true, false), (glow.Choppy, view.ChoppyShown, glow.Layer.Choppy));
+            Picture(view, "movement-choppy.png");
+            view.PickChoppy(true);
+            Assert.True(glow.Choppy); // the one already lit
+            view.Pick(1);
+            Assert.Equal((true, false), (view.OffersChoppy, view.ChoppyShown));
+
+            glow.Pattern = ScreenGlowPattern.SpeedLines; // WPF draws it
+            view.Pick(0);
+            Assert.False(view.OffersChoppy);
+        });
+    }
+
     private static void Picture(ScreenGlowOptionsView view, string name)
     {
         if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
@@ -317,6 +344,8 @@ public class SecondGlowTests
         public int Corners { get => _first.Corners; set => _first.Corners = value; }
 
         public ScreenGlowArea Area { get => _first.Area; set => _first.Area = value; }
+
+        public bool Choppy { get => _first.Choppy; set => _first.Choppy = value; }
     }
 
     private sealed class Recent : IRecentColors
