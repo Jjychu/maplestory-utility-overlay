@@ -3,7 +3,7 @@ using MapleOverlay.Core.Events;
 namespace MapleOverlay.Core;
 
 /// <summary>
-/// One count a module wants read: the small number in a skill icon's bottom-right corner.
+/// One count a module wants read: the small number in a bottom corner of a skill icon (right or left, told by the reader).
 /// </summary>
 /// <param name="Id">Published as <see cref="ChargeCountRead.Id"/>.</param>
 /// <param name="Slot">The quickslot cell, or null for a buff icon calibrated under <paramref name="Id"/>.</param>
