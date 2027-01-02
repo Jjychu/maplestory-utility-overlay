@@ -19,6 +19,7 @@ public class SavedFightsWindowTests
     private readonly List<string> _opened = [], _edited = [];
     private GraphPlace _place;
     private bool _yes = true;
+    private FightsBy _by;
 
     public SavedFightsWindowTests()
     {
@@ -256,6 +257,179 @@ public class SavedFightsWindowTests
     });
 
     [Fact]
+    public void Fights_can_be_grouped_by_character_and_by_boss() => StaThread.Run(() =>
+    {
+        _store.Fights["5"] = _store.Fights["5"]! with { Character = "character-9", Boss = null }; // deleted since
+        _store.Fights["4"] = _store.Fights["4"]! with { Character = "character-1", Boss = "Big Slime" };
+        _store.Fights["2"] = _store.Fights["2"]! with { Character = "character-1" };
+        Add("0", InventedFights.OnePhase() with { Character = "character-2", Boss = "big slime", StartedUtc = DateTime.Today.AddDays(-9) }, 1);
+        var window = Open();
+        Assert.Equal(["Today", "Yesterday"], Headings(window)[..2]);
+
+        By(window, FightsBy.Character);
+        Assert.Equal(FightsBy.Character, _by); // remembered
+        Assert.Equal(["Hero", "Mage", "Character Not Known"], Headings(window));
+        Assert.Equal(["4", "2", "0", "5", "3"], Order(window));
+        Assert.StartsWith("Today 00:12", Name(Rows(window)[0]));
+        Assert.DoesNotContain("Hero", Name(Rows(window)[0])); // the heading says it
+        Assert.Equal("5", window.Picked);
+        Render(window, "46-by-character");
+
+        By(window, FightsBy.Boss);
+        Assert.Equal(["Big Slime", "Boss Not Named", "No Boss"], Headings(window));
+        Assert.Equal(["4", "0", "5", "3", "2"], Order(window));
+        Render(window, "47-by-boss");
+
+        // Naming the boss moves the fight; it stays picked.
+        window.Pick("3");
+        window.BossMenu("3")[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal(["Big Slime", "Slime King", "Boss Not Named", "No Boss"], Headings(window));
+        Assert.Equal("3", window.Picked);
+
+        // A range is what is between the two in the list.
+        window.Clicked("0", ModifierKeys.None);
+        window.Clicked("5", ModifierKeys.Shift);
+        Assert.Equal(["0", "3", "5"], window.AllPicked);
+        window.Close();
+
+        window = Open();
+        Assert.Equal("Big Slime", Headings(window)[0]); // as it was left
+        window.Close();
+    });
+
+    [Fact]
+    public void Fights_can_be_grouped_by_boss_under_each_character() => StaThread.Run(() =>
+    {
+        _store.Fights["5"] = _store.Fights["5"]! with { Character = "character-1", Boss = "Big Slime" };
+        _store.Fights["4"] = _store.Fights["4"]! with { Character = "character-2", Boss = "Big Slime" };
+        _store.Fights["3"] = _store.Fights["3"]! with { Character = "character-1", Boss = null };
+        _store.Fights["2"] = _store.Fights["2"]! with { Character = "character-1" };
+        Add("0", InventedFights.OnePhase() with { Character = "character-1", Boss = "big slime", StartedUtc = DateTime.Today.AddDays(-9) }, 1);
+        var window = Open();
+        By(window, FightsBy.CharacterAndBoss);
+        Assert.Equal(["Big Slime", "Boss Not Named", "No Boss", "Big Slime"], Headings(window));
+        Assert.Equal(["Hero", "Mage"], All<TextBlock>(window).Where(t => t.Text is ("Hero" or "Mage") && t.FontSize == 14).Select(t => t.Text));
+        Assert.Equal(["5", "0", "3", "2", "4"], Order(window));
+        Assert.DoesNotContain("Big Slime", Name(Rows(window)[0])); // the headings say both
+        Assert.DoesNotContain("Hero", Name(Rows(window)[0]));
+        Render(window, "48-by-character-and-boss");
+
+        // A range goes on from one boss to the next.
+        window.Clicked("0", ModifierKeys.None);
+        window.Clicked("2", ModifierKeys.Shift);
+        Assert.Equal(["0", "3", "2"], window.AllPicked);
+
+        window.Pick("3");
+        window.BossMenu("3")[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal(["Big Slime", "Slime King", "No Boss", "Big Slime"], Headings(window));
+        window.Close();
+    });
+
+    [Fact]
+    public void Character_and_boss_are_turned_on_and_off_each_and_day_is_for_neither() => StaThread.Run(() =>
+    {
+        var window = Open();
+        Assert.Equal(["Day"], On(window));
+        Press(Toggle(window, "Boss"));
+        Assert.Equal(["Boss"], On(window));
+        Press(Toggle(window, "Character"));
+        Assert.Equal((FightsBy.CharacterAndBoss, 2), (_by, On(window).Count));
+        Press(Toggle(window, "Boss"));
+        Assert.Equal((FightsBy.Character, "Character"), (_by, On(window).Single()));
+        Press(Toggle(window, "Character"));
+        Assert.Equal((FightsBy.Day, "Day"), (_by, On(window).Single()));
+        Press(Toggle(window, "Day")); // stays on
+        Assert.Equal(["Day"], On(window));
+
+        Press(Toggle(window, "Boss"));
+        Press(Toggle(window, "Character"));
+        Press(Toggle(window, "Day")); // both off at once
+        Assert.Equal((FightsBy.Day, "Day"), (_by, On(window).Single()));
+        window.Close();
+    });
+
+    [Fact]
+    public void Characters_and_their_bosses_are_chosen_in_the_left_column() => StaThread.Run(() =>
+    {
+        _store.Fights["5"] = _store.Fights["5"]! with { Character = "character-1", Boss = "Big Slime" };
+        _store.Fights["4"] = _store.Fights["4"]! with { Character = "character-2", Boss = "Big Slime" };
+        _store.Fights["3"] = _store.Fights["3"]! with { Character = "character-1", Boss = null, Group = "Tries" };
+        _store.Fights["2"] = _store.Fights["2"]! with { Character = "character-1" };
+        var window = Open();
+        Assert.Empty(Names(window));
+
+        Press(Toggle(window, "Character"));
+        Assert.Equal(["Character Hero, 3 fights", "Character Mage, 1 fight"], Names(window).Select(Name));
+        Press(Names(window)[1]);
+        Assert.Equal((1, "4"), (Rows(window).Count, window.Picked));
+        Render(window, "49-one-character");
+
+        // With the bosses: in a drop-down for each character, open for the one that was clicked.
+        Press(Names(window)[0]);
+        Press(Toggle(window, "Boss"));
+        Assert.Equal(3, Rows(window).Count); // still of that character
+        Assert.Equal(["Character Hero, 3 fights", "Boss Big Slime, 1 fight", "Boss Boss Not Named, 1 fight", "Boss No Boss, 1 fight", "Character Mage, 1 fight"], Names(window).Select(Name));
+        Press(Names(window)[2]);
+        Assert.Equal(["3"], Order(window));
+        Render(window, "50-boss-of-a-character");
+
+        Press(All<Button>(window).Single(b => Name(b) == "Show the bosses of Mage"));
+        Assert.Equal(6, Names(window).Count);
+        Press(All<Button>(window).Single(b => Name(b) == "Hide the bosses of Hero"));
+        Assert.Equal(["Character Hero, 3 fights", "Character Mage, 1 fight", "Boss Big Slime, 1 fight"], Names(window).Select(Name));
+        Assert.Equal(["3"], Order(window));
+
+        // Naming the last of the fights listed takes it elsewhere: back to all.
+        window.BossMenu("3")[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Wait();
+        Assert.Equal(4, Rows(window).Count);
+
+        Press(Names(window)[2]); // Mage's Big Slime
+        Assert.Equal(["4"], Order(window));
+        Press(Toggle(window, "Character")); // off: Big Slime of everyone
+        Assert.Equal(["Boss Big Slime, 2 fights", "Boss Slime King, 1 fight", "Boss No Boss, 1 fight"], Names(window).Select(Name));
+        Assert.Equal(["5", "4"], Order(window));
+        Press(Places(window).Single(p => Name(p).StartsWith("Group ", StringComparison.Ordinal)));
+        Assert.Equal(["3"], Order(window));
+        Press(Names(window)[0]);
+        Press(Toggle(window, "Day"));
+        Assert.Empty(Names(window));
+        Assert.Equal(4, Rows(window).Count);
+        window.Close();
+    });
+
+    private static List<Button> Names(DependencyObject from) =>
+        [.. All<Button>(from).Where(b => b.Content is Grid && (Name(b).StartsWith("Character ", StringComparison.Ordinal) || Name(b).StartsWith("Boss ", StringComparison.Ordinal)))];
+
+    private static ToggleButton Toggle(DependencyObject window, string by) => All<ToggleButton>(window).Single(b => Name(b) == $"Group by {by}");
+
+    private static List<string> On(DependencyObject window) =>
+        [.. new[] { "Day", "Character", "Boss" }.Where(by => Toggle(window, by).IsChecked == true)];
+
+    // As a real click does: the button turns itself over first.
+    private static void Press(ToggleButton button)
+    {
+        button.IsChecked = button.IsChecked != true;
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    }
+
+    private static void By(DependencyObject window, FightsBy by)
+    {
+        foreach (var one in new[] { FightsBy.Character, FightsBy.Boss }.Where(one => by.HasFlag(one) != (Toggle(window, one.ToString()).IsChecked == true)))
+        {
+            Press(Toggle(window, one.ToString()));
+        }
+    }
+
+    private static List<string> Headings(DependencyObject window) =>
+        [.. All<StackPanel>(window).Where(p => p.Children.OfType<Button>().Any(b => b.Content is DockPanel)).Select(p => p.Children.OfType<TextBlock>().First().Text)];
+
+    // Told by when they were made and how long they are.
+    private List<string> Order(SavedFightsWindow window) =>
+        [.. Rows(window).Select(r => _store.Fights.Single(f => f.Value is { } fight
+            && Name(r).StartsWith($"{FightList.Day(fight.Made.ToLocalTime().Date, DateTime.Today)} {fight.Made.ToLocalTime():HH:mm}", StringComparison.Ordinal)).Key)];
+
+    [Fact]
     public void Several_fights_are_picked_with_ctrl_and_shift_and_opened_together() => StaThread.Run(() =>
     {
         var window = Open();
@@ -315,7 +489,7 @@ public class SavedFightsWindowTests
         {
             _opened.AddRange(names);
             _place = place;
-        }, _edited.Add, (_, _, _) => _yes, id => id == "character-1" ? "Hero" : null, () => ["Slime King"]);
+        }, _edited.Add, (_, _, _) => _yes, id => id switch { "character-1" => "Hero", "character-2" => "Mage", _ => null }, () => ["Slime King"], _by, by => _by = by);
         window.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         window.SetResourceReference(FrameworkElement.StyleProperty, "DarkWindow");
         Wait();

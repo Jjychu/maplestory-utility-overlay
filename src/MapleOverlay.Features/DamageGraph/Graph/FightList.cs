@@ -106,14 +106,14 @@ internal sealed class FightList : ScrollViewer
 }
 
 /// <summary>A saved fight as one line of the list.</summary>
-internal sealed record FightLine(DateTime Made, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null, string? Notes = null, string? Character = null, string? Boss = null, DateTime? Video = null, bool Temporary = false)
+internal sealed record FightLine(DateTime Made, string Kind, string Length, string Damage, string BossHp, string? Title = null, string? Group = null, string? Notes = null, string? Character = null, string? Boss = null, DateTime? Video = null, bool Temporary = false, bool IsRun = false)
 {
     /// <param name="character">The name of the character it was recorded on; null where that isn't known.</param>
     public static FightLine Of(SavedFight fight, string? character = null) => new(
         fight.Made.ToLocalTime().DateTime, fight.Title ?? (fight.Kind == FightKind.Boss ? "Boss Fight" : "Dummy"), GraphText.Time(fight.Seconds),
         fight.Damage.Count > 0 ? GraphText.Damage(fight.Damage[^1].Damage) : "not read",
         fight.BossHp.Count > 0 ? $"HP {GraphText.Percent(fight.BossHp[0].Percent)} to {GraphText.Percent(fight.BossHp[^1].Percent)}" : "", fight.Title, fight.Group, fight.Notes, character, fight.Boss,
-        fight.MadeUtc is null ? null : fight.StartedUtc.ToLocalTime().DateTime, fight.Temporary);
+        fight.MadeUtc is null ? null : fight.StartedUtc.ToLocalTime().DateTime, fight.Temporary, fight.Kind == FightKind.Run);
 
     /// <summary>The date of the video it was read from; null if it wasn't.</summary>
     public string? VideoDate => Video is { } day ? $"video of {day.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : null;
