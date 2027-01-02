@@ -24,8 +24,8 @@ internal enum GraphPlace
 }
 
 /// <summary>
-/// All saved fights: at the left "Recent" and the player's groups to choose from, then the fights of the chosen one by day,
-/// newest first, with the picture taken at their start. The picked ones can be named, put in a group, opened as graphs and deleted. The fights are read one by one while the
+/// All saved fights: at the left "Recent", the characters or bosses the fights are grouped by and the player's groups to choose from, then the fights of the chosen one by day,
+/// character or boss, newest first, with the picture taken at their start. The picked ones can be named, put in a group, opened as graphs and deleted. The fights are read one by one while the
 /// window has nothing else to do.
 /// </summary>
 internal sealed partial class SavedFightsWindow : Window
@@ -40,24 +40,27 @@ internal sealed partial class SavedFightsWindow : Window
     private readonly Func<IReadOnlyList<string>> _bossNames;
     private readonly Dictionary<string, (FightLine? Line, ImageSource? Small)> _read = [];
     private readonly Dictionary<string, Button> _shown = [];
-    private readonly StackPanel _places = new(), _rows = new();
+    private readonly StackPanel _places = new(), _rows = new(); // a panel for each section in the latter
     private readonly FloatingCard _card = new();
     private readonly Grid _root = new() { Focusable = true, FocusVisualStyle = null };
     private readonly ContentControl _side = new() { Focusable = false };
     private readonly TextBlock _count = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private FrameworkElement? _temporary; // says that the picked fight is
-    private DateTime? _day;
     private int _round;
 
     /// <param name="edited">Called with the name of a fight that was renamed or deleted, or whose picture was.</param>
     /// <param name="confirm">Asks before deleting: title, question, name of the button.</param>
     /// <param name="characterName">The name of a character by its id; null for one that isn't there any more.</param>
     /// <param name="bossNames">The names given to bosses so far.</param>
+    /// <param name="by">What the fights are under at first.</param>
+    /// <param name="byChosen">Keeps what the player chose for that.</param>
     public SavedFightsWindow(IFightStore store, Action<IReadOnlyList<string>, GraphPlace> openGraphs, Action<string> edited, Func<string, string, string, bool> confirm,
-        Func<string, string?>? characterName = null, Func<IReadOnlyList<string>>? bossNames = null)
+        Func<string, string?>? characterName = null, Func<IReadOnlyList<string>>? bossNames = null,
+        FightsBy by = FightsBy.Day, Action<FightsBy>? byChosen = null)
     {
         (_store, _openGraphs, _edited, _confirm, _characterName) = (store, openGraphs, edited, confirm, characterName);
         _bossNames = bossNames ?? (() => []);
+        _by = by;
         Recording = new LinkedRecording(this, store, (name, what, change) =>
         {
             if (!Edit(name, what, change))
@@ -85,11 +88,11 @@ internal sealed partial class SavedFightsWindow : Window
         DockPanel.SetDock(folder, Dock.Right);
         var foot = new DockPanel { Margin = new Thickness(6, 8, 8, 0), Children = { folder, _count } };
         DockPanel.SetDock(foot, Dock.Bottom);
-        var list = new DockPanel { Children = { foot, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _rows } } };
+        var list = new DockPanel { Children = { foot, ByChoice(byChosen), new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _rows } } };
         var page = new Grid
         {
             Margin = new Thickness(12),
-            ColumnDefinitions = { new() { Width = new GridLength(170) }, new(), new() { Width = new GridLength(290) } },
+            ColumnDefinitions = { new() { Width = new GridLength(190) }, new(), new() { Width = new GridLength(290) } },
         };
         Grid.SetColumn(list, 1);
         Grid.SetColumn(_side, 2);
@@ -129,7 +132,6 @@ internal sealed partial class SavedFightsWindow : Window
     public void Refresh()
     {
         _round++;
-        _day = null;
         _rows.Children.Clear();
         _shown.Clear();
         var names = _store.List();
@@ -156,9 +158,9 @@ internal sealed partial class SavedFightsWindow : Window
         }
         if (names.Count == 0)
         {
-            if (_place is not null && _shown.Count == 0)
+            if ((_place is not null || _within != default) && _shown.Count == 0)
             {
-                Go(null); // the group went with its last fight
+                Go(null); // what was listed went with its last fight
             }
             return;
         }
@@ -190,13 +192,6 @@ internal sealed partial class SavedFightsWindow : Window
         {
             return;
         }
-        if (line.Made.Date != _day)
-        {
-            _day = line.Made.Date;
-            var day = Muted(FightList.Day(line.Made.Date, DateTime.Today));
-            day.Margin = new Thickness(6, _rows.Children.Count == 0 ? 0 : 12, 0, 4);
-            _rows.Children.Add(day);
-        }
         var row = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(6), Margin = new Thickness(0, 0, 8, 2) };
         row.SetResourceReference(StyleProperty, "Plain");
         row.Click += (_, _) => Clicked(name, Keyboard.Modifiers);
@@ -205,7 +200,7 @@ internal sealed partial class SavedFightsWindow : Window
         LetDrag(row, name);
         _shown[name] = row;
         Fill(name);
-        _rows.Children.Add(row);
+        SectionFor(line).Children.Add(row);
         _count.Text = _shown.Count == 1 ? "1 fight" : $"{_shown.Count} fights";
         if (Picked is null)
         {
@@ -223,8 +218,12 @@ internal sealed partial class SavedFightsWindow : Window
         var (line, small) = _read[name];
         var row = _shown[name];
         var time = line!.Made.ToString("HH:mm", CultureInfo.InvariantCulture);
+        if (_by != FightsBy.Day)
+        {
+            time = $"{FightList.Day(line.Made.Date, DateTime.Today)} {time}"; // no heading says it
+        }
         var details = $"{line.Length}, {(line.Damage == "not read" ? "damage not read" : line.Damage)}";
-        var last = Muted(string.Join("  •  ", new[] { line.VideoDate, line.BossHp, _place is null ? line.Group : null, line.Character, line.Boss }.Where(t => !string.IsNullOrEmpty(t))));
+        var last = Muted(string.Join("  •  ", new[] { line.VideoDate, line.BossHp, _place is null ? line.Group : null, _by is FightsBy.Character or FightsBy.CharacterAndBoss ? null : line.Character, _by is FightsBy.Boss or FightsBy.CharacterAndBoss ? null : line.Boss }.Where(t => !string.IsNullOrEmpty(t))));
         var second = Muted(details);
         if (line.Temporary)
         {
@@ -434,6 +433,7 @@ internal sealed partial class SavedFightsWindow : Window
     // After a change to one fight, its row alone.
     private void Reread(string name)
     {
+        var before = _read.GetValueOrDefault(name).Line;
         Read(name);
         if (_picked.Count == 1 && Picked == name && _temporary is not null && _read[name].Line is { Temporary: false })
         {
@@ -442,6 +442,10 @@ internal sealed partial class SavedFightsWindow : Window
         if (_shown.ContainsKey(name) && _read[name].Line is not null)
         {
             Fill(name);
+            if (before is not null && !SectionsOf(before).SequenceEqual(SectionsOf(_read[name].Line!)))
+            {
+                Refresh(); // its boss was named: it goes under that one
+            }
         }
     }
 

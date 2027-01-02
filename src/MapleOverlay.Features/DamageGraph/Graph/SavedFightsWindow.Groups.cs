@@ -21,14 +21,14 @@ internal sealed partial class SavedFightsWindow
     internal void Pick(string name) => Pick([name]);
 
     // Also one that wasn't read yet.
-    private bool IsHere(string name) => _place is null || !_read.TryGetValue(name, out var read) || IsIn(read.Line, _place);
+    private bool IsHere(string name) => !_read.TryGetValue(name, out var read) || ((_place is null || IsIn(read.Line, _place)) && IsWithin(read.Line, _within));
 
     private static bool IsIn(FightLine? line, string group) => string.Equals(line?.Group, group, StringComparison.CurrentCultureIgnoreCase);
 
     /// <summary>Lists the fights of a group, or all for null.</summary>
     internal void Go(string? place)
     {
-        _place = place;
+        (_place, _within) = (place, default);
         _picked.Clear();
         Refresh();
     }
@@ -37,9 +37,8 @@ internal sealed partial class SavedFightsWindow
     {
         _places.Children.Clear();
         _places.Children.Add(Place("Recent", null, _read.Values.Count(r => r.Line is not null)));
-        var heading = Muted("Groups");
-        heading.Margin = new Thickness(8, 12, 0, 4);
-        _places.Children.Add(heading);
+        ShowNames();
+        _places.Children.Add(PlacesHeading("Groups"));
         var groups = Groups();
         foreach (var group in groups)
         {
@@ -53,7 +52,27 @@ internal sealed partial class SavedFightsWindow
         }
     }
 
+    private static TextBlock PlacesHeading(string text)
+    {
+        var heading = Muted(text);
+        heading.Margin = new Thickness(8, 12, 0, 4);
+        return heading;
+    }
+
     private Button Place(string text, string? group, int count)
+    {
+        var place = PlaceButton(text, group is null ? text : "Group " + group, count, () => Go(group));
+        place.ToolTip = group is null ? "All fights, newest first. Drop a fight here to take it out of its group" : $"{group}. Drop fights here to put them in this group";
+        Mark(place, _within == default && string.Equals(group, _place, StringComparison.CurrentCultureIgnoreCase));
+        TakeDrops(place, group);
+        if (group is not null)
+        {
+            Menus.Add(place, () => MenuOfGroup(group));
+        }
+        return place;
+    }
+
+    private static Button PlaceButton(string text, string name, int count, Action click)
     {
         var number = Muted(count.ToString(System.Globalization.CultureInfo.CurrentCulture));
         (number.HorizontalAlignment, number.VerticalAlignment) = (HorizontalAlignment.Right, VerticalAlignment.Center);
@@ -68,17 +87,10 @@ internal sealed partial class SavedFightsWindow
                     number,
                 },
             },
-            ToolTip = group is null ? "All fights, newest first. Drop a fight here to take it out of its group" : $"{group}. Drop fights here to put them in this group",
         };
         place.SetResourceReference(StyleProperty, "Plain");
-        AutomationProperties.SetName(place, $"{(group is null ? text : "Group " + group)}, {(count == 1 ? "1 fight" : $"{count} fights")}");
-        Mark(place, string.Equals(group, _place, StringComparison.CurrentCultureIgnoreCase));
-        place.Click += (_, _) => Go(group);
-        TakeDrops(place, group);
-        if (group is not null)
-        {
-            Menus.Add(place, () => MenuOfGroup(group));
-        }
+        AutomationProperties.SetName(place, $"{name}, {(count == 1 ? "1 fight" : $"{count} fights")}");
+        place.Click += (_, _) => click();
         return place;
     }
 
@@ -134,7 +146,10 @@ internal sealed partial class SavedFightsWindow
     private List<string> InOrder()
     {
         var names = _shown.ToDictionary(s => s.Value, s => s.Key);
-        return [.. _rows.Children.OfType<Button>().Select(b => names[b])];
+        return [.. RowsIn(_rows).Select(b => names[b])];
+
+        static IEnumerable<Button> RowsIn(Panel panel) =>
+            panel.Children.OfType<FrameworkElement>().SelectMany(c => c is Button row ? [row] : c is Panel section ? RowsIn(section) : []);
     }
 
     private void ShowSeveral()

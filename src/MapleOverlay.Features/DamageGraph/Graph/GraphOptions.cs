@@ -85,6 +85,18 @@ public enum GridLines
     None = 3,
 }
 
+/// <summary>What the fights in the Saved Fights window are under. The numbers are in the settings file.</summary>
+[Flags]
+public enum FightsBy
+{
+    Day = 0,
+    Character = 1,
+    Boss = 2,
+
+    /// <summary>The bosses under each character.</summary>
+    CharacterAndBoss = Character | Boss,
+}
+
 /// <summary>Where the graph window shows the fight's video. The numbers are in the settings file.</summary>
 public enum VideoPlace
 {
@@ -276,6 +288,9 @@ public sealed class GraphOptions
 
     /// <summary>What counts as a burst, by character id (empty for none); a character without any has the usual.</summary>
     public Dictionary<string, BurstRules> Bursts { get => _bursts; set => _bursts = value ?? []; }
+
+    /// <summary>What the Saved Fights window lists the fights under.</summary>
+    public FightsBy FightsBy { get; set; }
 
     /// <summary>The names given to bosses so far, to pick from.</summary>
     public List<string> BossNames { get => _bossNames; set => _bossNames = value ?? []; }
