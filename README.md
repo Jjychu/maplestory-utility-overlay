@@ -8,7 +8,7 @@ A small Windows overlay for MapleStory (GMS, PC). It shows alerts on top of the 
   <img src="docs/images/hero.gif" width="600" alt="The overlay in game: the Fatal countdown runs out and resets to 30 while stacked &quot;Available&quot; banners, glowing quickslots and a glow along the screen's edges mark skills that are off cooldown.">
 </p>
 
-**It only reads the screen.** The overlay takes pictures of the game window and looks for icons. It never reads game memory, never injects into the game, and never sends keys, clicks or macros to it. It is the equivalent of using window capture mode in OBS.
+**It only reads the screen.** The overlay takes pictures of the game window and looks for icons. It never reads game memory, never injects into the game, and never sends keys, clicks or macros to it. It captures the game the way Window Capture does in OBS, but it also recognizes icons and alerts you, which OBS doesn't.
 
 ## Install
 

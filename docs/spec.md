@@ -284,7 +284,7 @@ dev/
 
 ## Constraints
 
-- Screen-reading only: must not trip anti-cheat or break Nexon's terms of service.
+- Screen-reading only: no memory reading, injection, input or network interception, to stay clear of the plainest breaches of Nexon's terms of service. This doesn't make the overlay approved: whether the terms allow it is unsettled, and nothing public may say that it is allowed or safe.
 - The overlay must not steal focus or block clicks to the game.
 - Edit-layout mode (Home, the tray or the quick menu) makes the overlay clickable, with a bar offering Reset positions, Cancel and Done: it ends by itself if the game closes; widgets can be dragged to move and resized with a corner handle (aspect ratio kept, 50%-400%); positions and scales are saved per widget in the `overlay-layout` section. Six banners can be dragged too, each with its own placeholder: the skill notifier banner, the summon banner, the Burst / Mini burst banner, the character detection banner, the boss bind banner and the Damage Graph banner; they start just above the middle of the game window, just below it, at the top, low in the middle, at the top and at the top right. Each placeholder can be resized (the same corner grip, 50%-400%); its spot and scale are saved in `overlay-layout` under `alerts.banner`, `alerts.banner.summons`, `alerts.banner.burst`, `alerts.banner.character`, `alerts.banner.bossbind` and `alerts.banner.fight`, and the scale multiplies the size that follows the game window.
 - **Edit-layout tools** *(2026-12-31, not tried in game)*:
