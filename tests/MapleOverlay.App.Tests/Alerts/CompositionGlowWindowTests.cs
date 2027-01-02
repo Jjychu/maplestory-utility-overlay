@@ -19,8 +19,27 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     private static readonly AlertColor Color = new(0xFF, 0xF3, 0xB0);
     private static readonly ScreenGlowLook Look = new(ScreenGlowPattern.CornerBlooms, FadeMilliseconds: 500);
 
-    private static CompositionGlowWindow Open(PixelRect bounds, ScreenGlowPattern pattern = ScreenGlowPattern.CornerBlooms, bool repeat = false) =>
-        new(bounds, ScreenBorder.Composed(Color, pattern, repeat, 1, (int)ScreenCorners.All)!);
+    private static CompositionGlowWindow Open(PixelRect bounds, ScreenGlowPattern pattern = ScreenGlowPattern.CornerBlooms, bool repeat = false, ScreenGlowArea area = ScreenGlowArea.Own) =>
+        new(bounds, ScreenBorder.Composed(Color, pattern, repeat, 1, (int)ScreenCorners.All, area: area)!);
+
+    /// <summary>The sketched looks that go on for as long as the glow is up.</summary>
+    private static readonly ScreenGlowPattern[] Sketched =
+    [
+        ScreenGlowPattern.Bloom,
+        ScreenGlowPattern.ConstellationDrift,
+        ScreenGlowPattern.PetalGust,
+        ScreenGlowPattern.Mist,
+        ScreenGlowPattern.BladeFlurry,
+        ScreenGlowPattern.ChaosClaws,
+        ScreenGlowPattern.ChaosBurst,
+        ScreenGlowPattern.DiamondDust,
+        ScreenGlowPattern.RavenFlock,
+        ScreenGlowPattern.TalismanBurst,
+        ScreenGlowPattern.TalismanBurn,
+        ScreenGlowPattern.CollapsingStar,
+        ScreenGlowPattern.SpellCircle,
+        ScreenGlowPattern.LastSecond,
+    ];
 
     /// <summary>The looks that Windows moves.</summary>
     private static readonly ScreenGlowPattern[] Moved =
@@ -36,9 +55,23 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
         ScreenGlowPattern.CinemaBars,
         ScreenGlowPattern.CornerBlooms,
         ScreenGlowPattern.Sandstorm,
+        .. Sketched,
     ];
 
-    public static TheoryData<ScreenGlowPattern> Patterns() => [.. Moved];
+    /// <summary>The looks as they are, and the particles also in the other place.</summary>
+    public static TheoryData<ScreenGlowPattern, ScreenGlowArea> Places()
+    {
+        var places = new TheoryData<ScreenGlowPattern, ScreenGlowArea>();
+        foreach (var pattern in Moved)
+        {
+            places.Add(pattern, ScreenGlowArea.Own);
+            if (ScreenGlowLimits.HasArea(pattern))
+            {
+                places.Add(pattern, ScreenGlowLimits.OwnArea(pattern) == ScreenGlowArea.Edges ? ScreenGlowArea.WholeScreen : ScreenGlowArea.Edges);
+            }
+        }
+        return places;
+    }
 
     public static TheoryData<ScreenGlowPattern, bool> Looks()
     {
@@ -206,7 +239,7 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     public void Windows_moves_these_looks_and_WPF_draws_the_others()
     {
         var composed = Enum.GetValues<ScreenGlowPattern>().Where(p => ScreenBorder.Composed(Color, p, false, 1, (int)ScreenCorners.All) is not null);
-        Assert.Equal(Moved, composed);
+        Assert.Equal(Moved.Order(), composed.Order());
     }
 
     [Theory]
@@ -251,8 +284,8 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     /// then by Windows, saves what the screen shows after 1 and 3.5 s, and says how far apart the later ones are.
     /// </summary>
     [Theory]
-    [MemberData(nameof(Patterns))]
-    public void Pictures(ScreenGlowPattern pattern)
+    [MemberData(nameof(Places))]
+    public void Pictures(ScreenGlowPattern pattern, ScreenGlowArea area)
     {
         if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
         {
@@ -271,11 +304,11 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
                 IGlowWindow window;
                 if (composed)
                 {
-                    window = Open(place, pattern);
+                    window = Open(place, pattern, area: area);
                 }
                 else
                 {
-                    var live = new LiveGlowWindow { Content = ScreenBorder.Build(Color, pattern) };
+                    var live = new LiveGlowWindow { Content = ScreenBorder.Build(Color, pattern, area: area) };
                     live.PlaceInPixels(place);
                     live.Show();
                     live.PlaceInPixels(place);
@@ -284,7 +317,9 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
                 window.Fade(new DoubleAnimation(0.8, 0.8, TimeSpan.FromMilliseconds(1)));
                 Wait(1000);
                 Save("1s");
-                Wait(2500);
+                Wait(1600);
+                Save("2.6s"); // just after the looks that build up have burst
+                Wait(900);
                 open.Add(Save("3s"));
                 window.Close();
                 Wait(200);
@@ -293,7 +328,7 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
                 {
                     var shot = Shot(place);
                     var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(shot) } };
-                    using var file = File.Create(Path.Combine(folder, $"{pattern}-{(composed ? "composition" : "wpf")}-{moment}.png"));
+                    using var file = File.Create(Path.Combine(folder, $"{pattern}{(area == ScreenGlowArea.Own ? "" : $"-{area}")}-{(composed ? "composition" : "wpf")}-{moment}.png"));
                     png.Save(file);
                     var pixels = new byte[place.Width * place.Height * 4];
                     shot.CopyPixels(pixels, place.Width * 4, 0);

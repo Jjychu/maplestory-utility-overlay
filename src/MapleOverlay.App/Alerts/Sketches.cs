@@ -14,7 +14,7 @@ namespace MapleOverlay.App.Alerts;
 internal static partial class Sketches
 {
     private const double Tau = Math.PI * 2;
-    private const double ScreenWidth = 1280;
+    internal const double ScreenWidth = 1280;
 
     /// <summary>The chosen colour at an opacity, mixed toward white (light above 0) or black (below).</summary>
     private readonly record struct Paint(byte R, byte G, byte B)
@@ -270,21 +270,28 @@ internal static partial class Sketches
 
     private static void FlurryScreen(DrawingContext x, double h, double t, Paint c)
     {
-        const double w = ScreenWidth, rate = 7.5;
+        const double rate = 7.5;
         for (var j = 0; j < 7; j++)
         {
             var i = (int)Math.Floor(t * rate) - j;
             if (i < 0) continue;
-            var f = (t - i / rate) / 0.85;
-            var r = Rng(i * 37 + 5);
-            var side = i % 4;
-            double k = 12 + r() * 60, k2 = 12 + r() * 60, u = r() * 0.35, v = 0.65 + r() * 0.35, wide = 9 + r() * 9;
-            var line = side switch
-            {
-                0 => (w * u, k, w * v, k2), 1 => (w - k, h * u, w - k2, h * v), 2 => (w * v, h - k, w * u, h - k2), _ => (k, h * v, k2, h * u),
-            };
-            Sweep(x, line, wide, f, c);
+            var (a, b, a2, b2, wide) = FlurryCut(i, h);
+            Sweep(x, (a, b, a2, b2), wide, (t - i / rate) / 0.85, c);
         }
+    }
+
+    /// <summary>Where the <paramref name="i"/>th cut of Blade flurry goes, and how wide it is.</summary>
+    private static (double A, double B, double A2, double B2, double Wide) FlurryCut(int i, double h)
+    {
+        const double w = ScreenWidth;
+        var r = Rng(i * 37 + 5);
+        var side = i % 4;
+        double k = 12 + r() * 60, k2 = 12 + r() * 60, u = r() * 0.35, v = 0.65 + r() * 0.35, wide = 9 + r() * 9;
+        var (a, b, a2, b2) = side switch
+        {
+            0 => (w * u, k, w * v, k2), 1 => (w - k, h * u, w - k2, h * v), 2 => (w * v, h - k, w * u, h - k2), _ => (k, h * v, k2, h * u),
+        };
+        return (a, b, a2, b2, wide);
     }
 
     private static void FlurryIcon(DrawingContext x, double s, double m, double t, Paint c)
@@ -310,7 +317,7 @@ internal static partial class Sketches
 
     // ----- constellation -----
 
-    private static void Star(DrawingContext x, double a, double b, double r, Paint c)
+    private static void Star(DrawingContext x, double a, double b, double r, Paint c, double alpha = 1)
     {
         var points = new Point[8];
         for (var i = 0; i < 8; i++)
@@ -318,7 +325,7 @@ internal static partial class Sketches
             double q = i % 2 == 1 ? r * 0.24 : r, h = i * Tau / 8;
             points[i] = new Point(a + Math.Sin(h) * q, b - Math.Cos(h) * q);
         }
-        Polygon(x, Brush(c[1, 0.85]), null, points);
+        Polygon(x, Brush(c[alpha, 0.85]), null, points);
     }
 
     /// <summary>Stars joined into a closed chain, <paramref name="p"/> of the way lit.</summary>
@@ -326,6 +333,19 @@ internal static partial class Sketches
     {
         var n = stars.Count;
         var k = p * n;
+        StarLinks(x, stars, k, width, c);
+        for (var i = 0; i < n && i <= k; i++)
+        {
+            var (a, b, r) = stars[i];
+            var glow = new RadialGradientBrush { GradientStops = [new(c[0.75], 0), new(c[0], 1)] };
+            x.DrawEllipse(glow, null, new Point(a, b), r * 1.7, r * 1.7);
+            Star(x, a, b, r, c);
+        }
+    }
+
+    private static void StarLinks(DrawingContext x, IReadOnlyList<(double X, double Y, double R)> stars, double k, double width, Paint c)
+    {
+        var n = stars.Count;
         var links = Shape(g =>
         {
             for (var i = 0; i < n && i + 1 <= k; i++)
@@ -340,13 +360,6 @@ internal static partial class Sketches
         });
         x.DrawGeometry(null, Line(c[0.22], width * 4, PenLineCap.Round), links);
         x.DrawGeometry(null, Line(c[0.95, 0.35], width, PenLineCap.Round), links);
-        for (var i = 0; i < n && i <= k; i++)
-        {
-            var (a, b, r) = stars[i];
-            var glow = new RadialGradientBrush { GradientStops = [new(c[0.75], 0), new(c[0], 1)] };
-            x.DrawEllipse(glow, null, new Point(a, b), r * 1.7, r * 1.7);
-            Star(x, a, b, r, c);
-        }
     }
 
     private static List<(double X, double Y, double R)> ScreenStars(double h)
@@ -427,26 +440,32 @@ internal static partial class Sketches
             if ((shownCorners & (1 << k)) == 0) continue;
             x.PushTransform(new TranslateTransform(corners[k].Item1, corners[k].Item2));
             x.PushTransform(new RotateTransform((k % 2 == 1 ? -1 : 1) * t * 0.12 * 360 / Tau));
-            foreach (var (radius, count, alpha, light, offset) in new[] { (215.0, 11, 0.5, -0.12, 0.0), (160.0, 11, 0.68, 0.16, 0.5), (98.0, 8, 0.85, 0.5, 0.0) })
+            Flower(x, open, c);
+            x.Pop();
+            x.Pop();
+        }
+    }
+
+    /// <summary>The flower of Bloom about (0, 0), <paramref name="open"/> of the way open.</summary>
+    private static void Flower(DrawingContext x, double open, Paint c)
+    {
+        foreach (var (radius, count, alpha, light, offset) in new[] { (215.0, 11, 0.5, -0.12, 0.0), (160.0, 11, 0.68, 0.16, 0.5), (98.0, 8, 0.85, 0.5, 0.0) })
+        {
+            var r = radius * open;
+            if (r < 2) continue;
+            var petal = Radius(r, radius * 0.25);
+            var fill = new RadialGradientBrush
             {
-                var r = radius * open;
-                if (r < 2) continue;
-                var petal = Radius(r, radius * 0.25);
-                var fill = new RadialGradientBrush
-                {
-                    MappingMode = BrushMappingMode.Absolute, Center = new Point(0, 0), GradientOrigin = new Point(0, 0), RadiusX = r, RadiusY = r,
-                    GradientStops = [new(c[alpha * 0.4, light], 0), new(c[alpha, light], 1)],
-                };
-                var edge = Line(c[0.75, 0.6], 1.6);
-                for (var i = 0; i < count; i++)
-                {
-                    x.PushTransform(new RotateTransform((i + offset) / count * 360));
-                    x.DrawGeometry(fill, edge, petal);
-                    x.Pop();
-                }
+                MappingMode = BrushMappingMode.Absolute, Center = new Point(0, 0), GradientOrigin = new Point(0, 0), RadiusX = r, RadiusY = r,
+                GradientStops = [new(c[alpha * 0.4, light], 0), new(c[alpha, light], 1)],
+            };
+            var edge = Line(c[0.75, 0.6], 1.6);
+            for (var i = 0; i < count; i++)
+            {
+                x.PushTransform(new RotateTransform((i + offset) / count * 360));
+                x.DrawGeometry(fill, edge, petal);
+                x.Pop();
             }
-            x.Pop();
-            x.Pop();
         }
 
         static StreamGeometry Radius(double r, double w) => Shape(g =>
@@ -565,14 +584,6 @@ internal static partial class Sketches
 
     private static void PetalGustScreen(DrawingContext x, double h, double t, Paint c, bool edges)
     {
-        var petal = Shape(g =>
-        {
-            g.BeginFigure(new Point(0, 1), isFilled: true, isClosed: true);
-            g.BezierTo(new Point(-0.95, 0.4), new Point(-0.75, -0.75), new Point(-0.18, -0.95), isStroked: false, isSmoothJoin: true);
-            g.LineTo(new Point(0, -0.72), isStroked: false, isSmoothJoin: false);
-            g.LineTo(new Point(0.18, -0.95), isStroked: false, isSmoothJoin: false);
-            g.BezierTo(new Point(0.75, -0.75), new Point(0.95, 0.4), new Point(0, 1), isStroked: false, isSmoothJoin: true);
-        });
         var r = Rng(14);
         for (var i = 0; i < (edges ? 44 : 64); i++)
         {
@@ -591,12 +602,26 @@ internal static partial class Sketches
             x.PushTransform(new TranslateTransform(px, py));
             x.PushTransform(new RotateTransform(spin * 360 / Tau));
             x.PushTransform(new ScaleTransform(size * (0.3 + 0.7 * Math.Abs(Math.Cos(flip))), size));
-            x.DrawGeometry(Brush(c[alpha, light]), null, petal);
-            x.DrawLine(Line(c[alpha * 0.8, 0.85], 0.07), new Point(0, 0.85), new Point(0, -0.4));
+            GustPetal(x, c, alpha, light);
             x.Pop();
             x.Pop();
             x.Pop();
         }
+    }
+
+    /// <summary>A petal one unit long about (0, 0).</summary>
+    private static void GustPetal(DrawingContext x, Paint c, double alpha, double light)
+    {
+        var petal = Shape(g =>
+        {
+            g.BeginFigure(new Point(0, 1), isFilled: true, isClosed: true);
+            g.BezierTo(new Point(-0.95, 0.4), new Point(-0.75, -0.75), new Point(-0.18, -0.95), isStroked: false, isSmoothJoin: true);
+            g.LineTo(new Point(0, -0.72), isStroked: false, isSmoothJoin: false);
+            g.LineTo(new Point(0.18, -0.95), isStroked: false, isSmoothJoin: false);
+            g.BezierTo(new Point(0.75, -0.75), new Point(0.95, 0.4), new Point(0, 1), isStroked: false, isSmoothJoin: true);
+        });
+        x.DrawGeometry(Brush(c[alpha, light]), null, petal);
+        x.DrawLine(Line(c[alpha * 0.8, 0.85], 0.07), new Point(0, 0.85), new Point(0, -0.4));
     }
 
     // ----- speed lines: redrawn 12 times a second, like ink on paper -----

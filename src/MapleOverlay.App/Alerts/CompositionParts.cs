@@ -5,6 +5,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using MapleOverlay.App.Overlay;
 using Windows.UI.Composition;
+using ContainerVisual = Windows.UI.Composition.ContainerVisual;
+using Vector = System.Windows.Vector;
 using Size = System.Windows.Size;
 using Visual = Windows.UI.Composition.Visual;
 
@@ -12,6 +14,15 @@ namespace MapleOverlay.App.Alerts;
 
 /// <summary>A picture that Windows has, to show as many times as wanted, and its size.</summary>
 internal readonly record struct PartPicture(CompositionBrush Brush, double Width, double Height);
+
+/// <summary>A picture drawn about a point (0, 0), and where that point is from its top left.</summary>
+internal readonly record struct Cut(PartPicture Picture, Vector2 Pivot);
+
+/// <summary>Where a part's pivot is at a moment, and how it is turned (degrees), stretched and seen.</summary>
+internal readonly record struct Pose(double X, double Y, double Angle = 0, double ScaleX = 1, double ScaleY = 1, double Opacity = 1)
+{
+    public static Pose Sized(double x, double y, double scale, double opacity, double angle = 0) => new(x, y, angle, scale, scale, opacity);
+}
 
 /// <summary>
 /// Makes the parts of a screen glow that Windows moves (<see cref="CompositionGlowWindow"/>): WPF draws each picture once, then <see cref="Add"/> shows it
@@ -27,10 +38,10 @@ internal sealed class CompositionParts
     private readonly double _speed;
     private readonly double _scale;
 
-    private CompositionParts(CompositionStage stage, CompositionLook look, PixelRect bounds, double speed)
+    private CompositionParts(CompositionStage stage, CompositionLook look, PixelRect bounds, double speed, double? width)
     {
         (_stage, _look, _speed) = (stage, look, speed is > 0 and <= 4 ? speed : 1);
-        _scale = ScaleAt(bounds);
+        _scale = width is { } units ? bounds.Width / units : ScaleAt(bounds);
         (Width, Height) = (bounds.Width / _scale, bounds.Height / _scale);
         look.Root.Scale = new Vector3((float)_scale, (float)_scale, 1);
         _linear = look.Hold(stage.Compositor.CreateLinearEasingFunction());
@@ -38,12 +49,13 @@ internal sealed class CompositionParts
     }
 
     /// <summary>Makes a look from the parts <paramref name="fill"/> adds.</summary>
-    public static CompositionLook Look(CompositionStage stage, PixelRect bounds, double speed, Action<CompositionParts> fill)
+    /// <param name="width">How many units wide the screen is for a look drawn for one size and stretched; left out, units are WPF's.</param>
+    public static CompositionLook Look(CompositionStage stage, PixelRect bounds, double speed, Action<CompositionParts> fill, double? width = null)
     {
         var look = new CompositionLook(stage.Compositor.CreateContainerVisual());
         try
         {
-            fill(new CompositionParts(stage, look, bounds, speed));
+            fill(new CompositionParts(stage, look, bounds, speed, width));
             return look;
         }
         catch
@@ -76,6 +88,88 @@ internal sealed class CompositionParts
         element.Arrange(new Rect(0, 0, width, height));
         element.UpdateLayout();
         return Upload(element, width, height);
+    }
+
+    /// <summary>A picture of what <paramref name="draw"/> draws about (0, 0), just large enough for it.</summary>
+    /// <param name="detail">Under 1 for a soft or large picture that can do with fewer pixels.</param>
+    public Cut Drawn(Action<DrawingContext> draw, double detail = 1)
+    {
+        var visual = new DrawingVisual();
+        using (var x = visual.RenderOpen())
+        {
+            draw(x);
+        }
+        var box = visual.ContentBounds;
+        box.Inflate(1, 1);
+        visual.Offset = new Vector(-box.X, -box.Y);
+        return new Cut(Upload(visual, box.Width, box.Height, detail), new Vector2((float)-box.X, (float)-box.Y));
+    }
+
+    /// <summary>A group of parts that is moved and seen as one (<see cref="Child"/>, <see cref="Play"/>). Keep it small: fading it costs by its area.</summary>
+    public ContainerVisual Node(ContainerVisual? parent = null)
+    {
+        var node = _look.Hold(_stage.Compositor.CreateContainerVisual());
+        (parent ?? _look.Group()).Children.InsertAtTop(node);
+        return node;
+    }
+
+    /// <summary>Shows <paramref name="cut"/> with its (0, 0) at a point, over the parts before it; in <paramref name="parent"/>, or on its own.</summary>
+    public SpriteVisual Child(Cut cut, ContainerVisual? parent = null, double x = 0, double y = 0)
+    {
+        var part = _look.Hold(_stage.Compositor.CreateSpriteVisual());
+        part.Brush = cut.Picture.Brush;
+        part.Size = new Vector2((float)cut.Picture.Width, (float)cut.Picture.Height);
+        part.CenterPoint = new Vector3(cut.Pivot, 0);
+        part.Offset = new Vector3((float)x - cut.Pivot.X, (float)y - cut.Pivot.Y, 0);
+        (parent ?? _look.Group()).Children.InsertAtTop(part);
+        return part;
+    }
+
+    /// <summary>A picture of <paramref name="columns"/> by <paramref name="rows"/> soft pixels, each <paramref name="step"/> units wide and high.</summary>
+    public CompositionSurfaceBrush Pixels(int columns, int rows, double step, Func<int, int, Color> at)
+    {
+        var pixels = new byte[columns * rows * 4];
+        for (int j = 0, k = 0; j < rows; j++)
+        {
+            for (var i = 0; i < columns; i++, k += 4)
+            {
+                var color = at(i, j);
+                byte Share(byte v) => (byte)(v * color.A / 255);
+                (pixels[k], pixels[k + 1], pixels[k + 2], pixels[k + 3]) = (Share(color.B), Share(color.G), Share(color.R), color.A);
+            }
+        }
+        var picture = BitmapSource.Create(columns, rows, 96, 96, PixelFormats.Pbgra32, null, pixels, columns * 4);
+        var brush = Unstretched(_look.Hold(_stage.Upload(picture)));
+        brush.Scale = new Vector2((float)step);
+        return brush;
+    }
+
+    /// <summary>Shows a part of the screen of <paramref name="sheet"/>, sliding sideways at <paramref name="pace"/> units a second, where <paramref name="mask"/> lets it through.</summary>
+    /// <param name="loop">After this many units the sheet is the same again.</param>
+    public void Slide(CompositionSurfaceBrush sheet, CompositionSurfaceBrush mask, Rect strip, double loop, double pace)
+    {
+        var moving = Unstretched(sheet.Surface);
+        moving.Scale = sheet.Scale;
+        moving.Offset = new Vector2(0, (float)-strip.Y);
+        using (var slide = _stage.Compositor.CreateScalarKeyFrameAnimation())
+        {
+            slide.InsertKeyFrame(0, (float)(-strip.X - (pace > 0 ? loop : 0)));
+            slide.InsertKeyFrame(1, (float)(-strip.X - (pace > 0 ? 0 : loop)), _linear);
+            Forever(moving, "Offset.X", loop / Math.Abs(pace), slide);
+        }
+        var still = Unstretched(mask.Surface);
+        still.Scale = mask.Scale;
+        still.Offset = new Vector2((float)-strip.X, (float)-strip.Y);
+        var masked = _look.Hold(_stage.Compositor.CreateMaskBrush());
+        (masked.Source, masked.Mask) = (moving, still);
+        Add(new PartPicture(masked, strip.Width, strip.Height), strip.X, strip.Y);
+    }
+
+    private CompositionSurfaceBrush Unstretched(ICompositionSurface surface)
+    {
+        var brush = _look.Hold(_stage.Compositor.CreateSurfaceBrush(surface));
+        (brush.Stretch, brush.HorizontalAlignmentRatio, brush.VerticalAlignmentRatio) = (CompositionStretch.None, 0, 0);
+        return brush;
     }
 
     /// <summary>One flat colour, for a part of any size.</summary>
@@ -154,6 +248,156 @@ internal sealed class CompositionParts
     }
 
     /// <summary>
+    /// Plays <paramref name="pose"/> of a part from <paramref name="from"/> to <paramref name="to"/> seconds into each round of <paramref name="cycle"/> seconds.
+    /// It isn't seen in the rest of the round. Only what changes is animated, with a key frame only where it bends.
+    /// </summary>
+    /// <param name="rounds">How often it has left the screen by then and come back elsewhere: it jumps there instead of crossing the screen.</param>
+    public void Play(Visual part, double cycle, double from, double to, Func<double, Pose> pose, double step = 0.04, Func<double, int>? rounds = null)
+    {
+        to = Math.Min(to, cycle);
+        var keys = Sample(cycle, from, to, pose, step, rounds);
+        var pivot = part.CenterPoint;
+        Vector3 Place(Pose p) => new((float)p.X - pivot.X, (float)p.Y - pivot.Y, 0);
+        Track(part, "Offset", cycle, keys, Place, 0.25f);
+        Track(part, "Scale", cycle, keys, p => new Vector3((float)p.ScaleX, (float)p.ScaleY, 1), 0.004f);
+        Track(part, "RotationAngleInDegrees", cycle, keys, p => new Vector3((float)p.Angle, 0, 0), 0.3f);
+        var seen = keys;
+        if (from > 0)
+        {
+            var start = (float)(from / cycle);
+            seen = [new(0, default(Pose), false), new(Math.Max(0.00001f, start - Blink), default, false), .. keys.Select((k, i) => i == 0 ? k with { Jump = true } : k)];
+        }
+        if (to < cycle * (1 - 3 * Blink))
+        {
+            seen = [.. seen, new((float)(to / cycle) + Blink, default, true), new(1, default, false)];
+        }
+        Track(part, "Opacity", cycle, seen, p => new Vector3((float)p.Opacity, 0, 0), 0.008f);
+    }
+
+    /// <summary>Plays <paramref name="pose"/> once for <paramref name="seconds"/>, as the glow opens, and leaves the part so.</summary>
+    public void Open(Visual part, double seconds, Func<double, Pose> pose) => Play(part, seconds, pose, once: true);
+
+    private void Play(Visual part, double seconds, Func<double, Pose> pose, bool once)
+    {
+        var keys = Sample(seconds, 0, seconds, pose, 0.04, null);
+        Track(part, "Scale", seconds, keys, p => new Vector3((float)p.ScaleX, (float)p.ScaleY, 1), 0.004f, once);
+        Track(part, "Opacity", seconds, keys, p => new Vector3((float)p.Opacity, 0, 0), 0.008f, once);
+    }
+
+    private const float Blink = 0.00002f;
+
+    /// <summary>A moment of a round (0 to 1), and whether the part jumps there.</summary>
+    internal readonly record struct Key(float At, Pose Pose, bool Jump);
+
+    internal static List<Key> Sample(double cycle, double from, double to, Func<double, Pose> pose, double step, Func<double, int>? rounds)
+    {
+        var count = Math.Max(1, (int)Math.Ceiling((to - from) / step));
+        var keys = new List<Key> { new((float)(from / cycle), pose(from), false) };
+        var before = from;
+        for (var i = 1; i <= count; i++)
+        {
+            var now = i == count ? to : from + (to - from) * i / count;
+            if (rounds is not null && rounds(before) != rounds(now))
+            {
+                double low = before, high = now;
+                for (var k = 0; k < 24; k++)
+                {
+                    var middle = (low + high) / 2;
+                    if (rounds(middle) == rounds(before)) low = middle;
+                    else high = middle;
+                }
+                var at = (float)(low / cycle);
+                if (at > keys[^1].At + Blink) keys.Add(new(at, pose(low), false));
+                at = Math.Max(at, keys[^1].At) + Blink;
+                if (at < 1) keys.Add(new(at, pose(high), true));
+            }
+            var end = (float)(now / cycle);
+            if (end > keys[^1].At) keys.Add(new(end, pose(now), false));
+            before = now;
+        }
+        return keys;
+    }
+
+    /// <summary>The keys without those on a straight line between others.</summary>
+    internal static List<Key> Bends(IReadOnlyList<Key> keys, Func<Pose, Vector3> value, float off)
+    {
+        var kept = new List<Key> { keys[0] };
+        var last = 0;
+        for (var i = 1; i < keys.Count; i++)
+        {
+            var straight = i + 1 < keys.Count && !keys[i].Jump && !keys[i + 1].Jump;
+            if (straight)
+            {
+                Vector3 a = value(keys[last].Pose), b = value(keys[i + 1].Pose);
+                for (var k = last + 1; k <= i && straight; k++)
+                {
+                    var share = (keys[k].At - keys[last].At) / (keys[i + 1].At - keys[last].At);
+                    straight = Vector3.Distance(Vector3.Lerp(a, b, share), value(keys[k].Pose)) <= off;
+                }
+            }
+            if (!straight)
+            {
+                kept.Add(keys[i]);
+                last = i;
+            }
+        }
+        return kept;
+    }
+
+    private void Track(Visual part, string property, double cycle, IReadOnlyList<Key> keys, Func<Pose, Vector3> value, float off, bool once = false)
+    {
+        var first = value(keys[0].Pose);
+        var single = property is "Opacity" or "RotationAngleInDegrees";
+        if (keys.All(k => Vector3.Distance(value(k.Pose), first) <= off / 4))
+        {
+            switch (property)
+            {
+                case "Offset": part.Offset = first; break;
+                case "Scale": part.Scale = first; break;
+                case "Opacity": part.Opacity = first.X; break;
+                default: part.RotationAngleInDegrees = first.X; break;
+            }
+            return;
+        }
+        var bends = Bends(keys, value, off);
+        using KeyFrameAnimation animation = single ? _stage.Compositor.CreateScalarKeyFrameAnimation() : _stage.Compositor.CreateVector3KeyFrameAnimation();
+        void Insert(float at, Vector3 v, bool jump)
+        {
+            var easing = jump ? _jump : _linear;
+            if (animation is ScalarKeyFrameAnimation number) number.InsertKeyFrame(at, v.X, easing);
+            else ((Vector3KeyFrameAnimation)animation).InsertKeyFrame(at, v, easing);
+        }
+        if (bends[0].At > 0) Insert(0, first, false);
+        foreach (var (at, pose, jump) in bends)
+        {
+            Insert(at, value(pose), jump);
+        }
+        if (bends[^1].At < 1) Insert(1, value(bends[^1].Pose), false);
+        if (once)
+        {
+            animation.Duration = TimeSpan.FromSeconds(cycle / _speed);
+            part.StartAnimation(property, animation);
+        }
+        else
+        {
+            Forever(part, property, cycle, animation);
+        }
+    }
+
+    /// <summary>Shows a part from its left to <paramref name="share"/> (0 to 1) of its width, as it is drawn in.</summary>
+    public void Reveal(SpriteVisual part, double cycle, Func<double, double> share)
+    {
+        var clip = _look.Hold(_stage.Compositor.CreateInsetClip());
+        part.Clip = clip;
+        using var animation = _stage.Compositor.CreateScalarKeyFrameAnimation();
+        foreach (var (at, pose, jump) in Bends(Sample(cycle, 0, cycle, t => new Pose((1 - share(t)) * part.Size.X, 0), 0.04, null), p => new Vector3((float)p.X, 0, 0), 0.5f))
+        {
+            animation.InsertKeyFrame(at, (float)pose.X, jump ? _jump : _linear);
+        }
+        Forever(clip, "RightInset", cycle, animation);
+    }
+
+    /// <summary>
     /// The key frames of a round that starts <paramref name="offset"/> of the way in: when (0 to 1), which moment of the round that is, and whether it jumps
     /// there, back at the round's start.
     /// </summary>
@@ -196,21 +440,22 @@ internal sealed class CompositionParts
         return points[^1].Value;
     }
 
-    private void Forever(Visual part, string property, double seconds, KeyFrameAnimation animation)
+    private void Forever(CompositionObject part, string property, double seconds, KeyFrameAnimation animation)
     {
         animation.Duration = TimeSpan.FromSeconds(seconds / _speed);
         animation.IterationBehavior = AnimationIterationBehavior.Forever;
         part.StartAnimation(property, animation);
     }
 
-    private PartPicture Upload(System.Windows.Media.Visual visual, double width, double height)
+    private PartPicture Upload(System.Windows.Media.Visual visual, double width, double height, double detail = 1)
     {
+        var scale = _scale * detail;
         var picture = new RenderTargetBitmap(
-            Math.Max(1, (int)Math.Ceiling(width * _scale)), Math.Max(1, (int)Math.Ceiling(height * _scale)), 96 * _scale, 96 * _scale, PixelFormats.Pbgra32);
+            Math.Max(1, (int)Math.Ceiling(width * scale)), Math.Max(1, (int)Math.Ceiling(height * scale)), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         picture.Render(visual);
         var brush = _look.Hold(_stage.Compositor.CreateSurfaceBrush(_look.Hold(_stage.Upload(picture))));
         brush.Stretch = CompositionStretch.Fill; // else it keeps its shape in a part of another one
-        return new PartPicture(brush, picture.PixelWidth / _scale, picture.PixelHeight / _scale);
+        return new PartPicture(brush, picture.PixelWidth / scale, picture.PixelHeight / scale);
     }
 
     /// <summary>The display scaling where <paramref name="bounds"/> is (1.5 for 150%).</summary>

@@ -30,6 +30,7 @@ internal static partial class ScreenBorder
         ScreenGlowPattern.CinemaBars => Parts(speed, parts => ComposedCinemaBars(parts, color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat)),
         ScreenGlowPattern.CornerBlooms => (stage, bounds) => ComposedBlooms(stage, bounds, color, repeat, speed is > 0 and <= 4 ? speed : 1, corners),
         ScreenGlowPattern.Sandstorm => (stage, bounds) => Sketches.ComposedSand(stage, bounds, color, speed is > 0 and <= 4 ? speed : 1, edges),
+        _ when Sketches.Moved(color, pattern, corners, edges) is { } fill => (stage, bounds) => CompositionParts.Look(stage, bounds, speed, fill, Sketches.ScreenWidth),
         _ => null,
     };
 
