@@ -169,6 +169,13 @@ public sealed record SavedFight
     /// </summary>
     public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>
+    /// The fight's own pictures of skills, buffs and the bind (<see cref="KnownIcons.BossBind"/>), by id: those picked in the
+    /// video it was read from. Null for a fight whose pictures are the ones set up now.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, RecordedPicture>? Pictures { get; init; }
+
     /// <summary>The app's own id of the character that was active when the fight ended, so its graph opens as arranged for that character.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Character { get; init; }

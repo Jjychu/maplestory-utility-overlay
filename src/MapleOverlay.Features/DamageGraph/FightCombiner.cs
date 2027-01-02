@@ -20,6 +20,7 @@ internal static class FightCombiner
         List<double> joined = [], ignored = [];
         List<PhaseName> phases = [];
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        var pictures = new Dictionary<string, RecordedPicture>(StringComparer.Ordinal);
         var end = 0.0;
         foreach (var part in ordered)
         {
@@ -47,6 +48,10 @@ internal static class FightCombiner
             {
                 names[id] = name;
             }
+            foreach (var (id, picture) in part.Pictures ?? new Dictionary<string, RecordedPicture>())
+            {
+                pictures[id] = picture;
+            }
             end = at + part.Seconds;
         }
         return first with
@@ -64,6 +69,7 @@ internal static class FightCombiner
             BossHp = hp,
             Marks = marks,
             Names = names,
+            Pictures = pictures.Count > 0 ? pictures : null,
             MarkedTransitions = between.Count > 0 ? between : null,
             DeletedPhases = deleted.Count > 0 ? deleted : null,
             JoinedPhases = joined.Count > 0 ? joined : null,

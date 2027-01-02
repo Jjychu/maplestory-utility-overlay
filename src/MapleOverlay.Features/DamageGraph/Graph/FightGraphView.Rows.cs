@@ -472,7 +472,7 @@ internal sealed partial class FightGraphView
                 }
                 end = place.Right;
                 var x = place.Left + 2;
-                if (_looks.Picture(GraphKeys.IdOf(piece.Key)) is { } picture)
+                if (_looks.Picture(GraphKeys.IdOf(piece.Key), graph.Fight) is { } picture)
                 {
                     SkillPicture.Draw(dc, new Rect(x, place.Top + ((place.Height - size) / 2), size, size), picture);
                     x += size + 3;
@@ -536,7 +536,7 @@ internal sealed partial class FightGraphView
     private List<(string Key, Rect Place, ImageSource Picture)> Icons(LaidRow row)
     {
         const double Gap = 2;
-        var pictures = row.Items.Select(i => (Key: i, Picture: _looks.Picture(GraphKeys.IdOf(i)))).Where(p => p.Picture is not null).ToList();
+        var pictures = row.Items.Select(i => (Key: i, Picture: _looks.Picture(GraphKeys.IdOf(i), _graph!.Fight))).Where(p => p.Picture is not null).ToList();
         if (pictures.Count == 0)
         {
             return [];
@@ -565,7 +565,7 @@ internal sealed partial class FightGraphView
         }
         var x = icons.Count > 0 ? icons[^1].Place.Right + 5 : row.Area.Right + LabelGap;
         var room = row.Area.Right + LabelGap + LabelWidth - x;
-        var more = icons.Count > 0 && icons.Count < row.Items.Count(i => _looks.Picture(GraphKeys.IdOf(i)) is not null);
+        var more = icons.Count > 0 && icons.Count < row.Items.Count(i => _looks.Picture(GraphKeys.IdOf(i), graph.Fight) is not null);
         if (room >= (more ? 6 : icons.Count > 0 ? MinName : 1))
         {
             var name = Text(more ? "…" : NameOf(row, graph), Math.Clamp(row.Area.Height, 7, 11), ink);

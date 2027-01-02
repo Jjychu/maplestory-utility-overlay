@@ -50,6 +50,15 @@ public class FightVideoReaderTests
         Assert.All(fight.BossHp, h => Assert.Equal(99.7, h.Percent, 1));
     }
 
+    private static FightVideoSetup Picked()
+    {
+        var any = new TemplateImage(1, 1, new byte[4]);
+        return new OwnVideoSetup
+        {
+            UiScale = UiLayout.DefaultUi, Skills = [new(DamageGraphModule.BurstSkillId, "Burst", Burst, any), new(DamageGraphModule.MiniBurstSkillId, "Mini Burst", Mini, any)],
+        }.ToReading();
+    }
+
     [Fact]
     public void Records_the_uses_of_the_picked_slots()
     {
@@ -58,23 +67,13 @@ public class FightVideoReaderTests
             .Put(2, BurstX, UpperY, "burst-slots/r1-burst-0060.png")
             .Put(5, BurstX, UpperY, "burst-slots/r1-burst-0341.png").Put(6, BurstX, UpperY, "burst-slots/r1-burst-0346.png");
 
-        var fight = Assert.Single(Reader().Read(video, VideoSection.Whole, FightVideoSetup.Slots(Burst, Mini, null), Layout, Began).Fights);
+        var fight = Assert.Single(Reader().Read(video, VideoSection.Whole, Picked(), Layout, Began).Fights);
 
         var used = Assert.Single(fight.Marks, m => m.Type == FightMarkTypes.SkillUsed);
         Assert.Equal(DamageGraphModule.BurstSkillId, used.Id);
         Assert.InRange(used.Seconds, 1.5, 2.6);
         Assert.Contains(fight.Marks, m => m.Type == FightMarkTypes.SkillReady && m.Id == DamageGraphModule.BurstSkillId && m.Seconds is > 5.3 and < 6.6);
         Assert.Equal("Burst", fight.Names[DamageGraphModule.BurstSkillId]);
-    }
-
-    [Fact]
-    public void A_picked_origin_is_recorded_under_its_name()
-    {
-        var setup = FightVideoSetup.Slots(null, null, new QuickslotSlot(1, 2));
-
-        var watch = Assert.Single(setup.Quickslots);
-        Assert.Equal((FightVideoSetup.OriginId, false), (watch.SkillId, watch.NoFlash));
-        Assert.Equal("Origin", Assert.Single(Assert.Single(setup.Features).Items).Name);
     }
 
     [Fact]

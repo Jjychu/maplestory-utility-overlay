@@ -64,7 +64,7 @@ internal static class DetectorFactory
     /// <summary>
     /// An icon of the old buff timers ("buff-1", ...): a calibration can still hold one, and no feature reads it.
     /// </summary>
-    private static bool IsLeftOver(string id) =>
+    internal static bool IsLeftOver(string id) =>
         id.StartsWith("buff-", StringComparison.Ordinal) && int.TryParse(id.AsSpan("buff-".Length), out _);
 
     /// <summary>
@@ -353,13 +353,15 @@ internal static class DetectorFactory
 /// </param>
 /// <param name="character">The id of the character whose burst icons are looked for; null looks for every one.</param>
 /// <param name="usesIcons">False leaves the saved calibration out: no buffs and no bind are looked for.</param>
+/// <param name="ownIcons">Icons to use in place of the saved calibration (those boxed in a video); only for its own client size.</param>
 internal sealed class ProfileDetectorLoader(
     CalibrationProfileStore store, Func<string> uiScale,
     Func<QuickslotBarSetup?>? bar = null, Func<IReadOnlyList<QuickslotWatch>>? watches = null,
     Func<PixelSize, string>? uiScaleFor = null, Func<CountdownIcons>? countdowns = null,
     BossFightTracker? bossFight = null, Action<string>? weakMatch = null, QuickslotBarTracker? quickslotBar = null,
     DetectionRates? rates = null, Func<IReadOnlyList<ChargeWatch>>? charges = null,
-    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null, bool usesIcons = true, Func<string?>? character = null) : IDetectorLoader
+    Func<string, bool>? ownsChargeIcon = null, Func<bool>? fightReadings = null, bool usesIcons = true, Func<string?>? character = null,
+    CalibrationProfile? ownIcons = null) : IDetectorLoader
 {
     public DetectorLoad Load(PixelSize clientSize)
     {
@@ -367,7 +369,8 @@ internal sealed class ProfileDetectorLoader(
         {
             var requested = new ProfileKey(clientSize, uiScaleFor?.Invoke(clientSize) ?? uiScale());
             // Icons calibrated at another size count here, scaled to this one.
-            var completed = usesIcons ? ProfileResolver.FindCompleted(store, requested) : null;
+            var completed = ownIcons is not null ? (ownIcons.Key.ClientSize == clientSize ? new CompletedProfile(ownIcons, []) : null)
+                : usesIcons ? ProfileResolver.FindCompleted(store, requested) : null;
             var profile = completed?.Profile;
             var regions = (profile?.Regions ?? new Dictionary<string, CalibrationRect>())
                 .Select(r => new RegionBox(r.Key, r.Value.X, r.Value.Y, r.Value.Width, r.Value.Height))

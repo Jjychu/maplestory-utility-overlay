@@ -123,7 +123,7 @@ public class CaptureServiceTests
 
         service.Start();
         Assert.True(service.IsRunning);
-        Assert.True(enough.Wait(TimeSpan.FromSeconds(5)));
+        Assert.True(enough.Wait(HangLimit));
         service.Stop();
 
         Assert.False(service.IsRunning);
@@ -135,50 +135,73 @@ public class CaptureServiceTests
         Assert.Equal(afterStop, source.Calls);
     }
 
+    // In the next two, sleeping moves the clock on by exactly that long, so a busy machine can't change when a frame is
+    // due. Waiting for the capture thread only guards against a hang: it runs below normal priority and can be starved.
+
     [Fact]
     public void Frame_rate_limits_how_often_the_source_is_asked()
     {
-        const double framesPerSecond = 10;
-        var source = new EndlessFrameSource();
-        using var service = new CaptureService(source, framesPerSecond: framesPerSecond);
-        var clock = Stopwatch.StartNew();
+        var clock = new FakeClock();
+        var source = new EndlessFrameSource(() => clock.Now);
+        using var enough = new ManualResetEventSlim();
+        using var service = new CaptureService(source, 10, () => clock.Now, (wake, time) =>
+        {
+            if (source.Calls < 4)
+            {
+                clock.Advance(time);
+                return;
+            }
+            enough.Set();
+            wake.WaitOne(); // until Stop
+        });
 
         service.Start();
-        // Lower bound: the service really runs (waits for a condition, not a fixed sleep).
-        Assert.True(WaitUntil(() => source.Calls >= 3, TimeSpan.FromSeconds(10)), $"only {source.Calls} frames");
+        Assert.True(enough.Wait(HangLimit), $"only {source.Calls} frames");
         service.Stop();
-        var elapsed = clock.Elapsed.TotalSeconds;
 
-        // Upper bound, scaled to the real elapsed time so a slow or busy machine can't break it: frames are at
-        // least 1/fps apart and the first one is immediate, so a run of `elapsed` seconds holds at most
-        // elapsed * fps + 1 frames. An unthrottled loop would exceed this by orders of magnitude.
-        Assert.True(
-            source.Calls <= elapsed * framesPerSecond + 1,
-            $"{source.Calls} frames in {elapsed:F3} s at {framesPerSecond} fps");
+        Assert.Equal([0, 100, 200, 300], source.Times.Select(t => t.TotalMilliseconds));
     }
 
     [Fact]
     public void Raising_the_frame_rate_while_running_takes_effect()
     {
-        var source = new EndlessFrameSource();
-        using var service = new CaptureService(source, framesPerSecond: CaptureOptions.MinFramesPerSecond);
+        var clock = new FakeClock();
+        var source = new EndlessFrameSource(() => clock.Now);
+        using var asleep = new ManualResetEventSlim();
+        using var enough = new ManualResetEventSlim();
+        var sleeps = new List<TimeSpan>(); // only used on the capture thread until it has stopped
+        using var service = new CaptureService(source, CaptureOptions.MinFramesPerSecond, () => clock.Now, (wake, time) =>
+        {
+            sleeps.Add(time);
+            if (sleeps.Count == 1)
+            {
+                asleep.Set();
+                wake.WaitOne(); // the new rate has to end this sleep: no time passes in it
+                return;
+            }
+            if (source.Calls < 4)
+            {
+                clock.Advance(time);
+                return;
+            }
+            enough.Set();
+            wake.WaitOne(); // until Stop
+        });
+
         service.Start();
-        // First frame is immediate; at the minimum rate (0.5 fps) the next one is due 2 s after it.
-        Assert.True(WaitUntil(() => source.Calls >= 1, TimeSpan.FromSeconds(10)), "no first frame");
-
+        Assert.True(asleep.Wait(HangLimit), "no first frame");
         service.FramesPerSecond = CaptureOptions.MaxFramesPerSecond;
-
-        // The capture thread runs below normal priority, so on a machine busy with other test projects it can be
-        // starved for a while; the checks below count frames and the gap between them, not frames in a short window.
-        var reached = WaitUntil(() => source.Calls >= 6, TimeSpan.FromSeconds(5));
+        Assert.True(enough.Wait(HangLimit), $"only {source.Calls} frames after raising the rate");
         service.Stop();
 
-        // Applied at once: the frame already being waited for came well before the old rate's 2 s.
-        var gap = source.GapBetweenFirstTwoCalls;
-        Assert.True(gap < TimeSpan.FromSeconds(1.9), $"the second frame came {gap.TotalSeconds:F3} s after the first");
-        // And it stays applied: at the old rate, 5 s holds only 3 frames.
-        Assert.True(reached, $"only {source.Calls} frames 5 s after raising the rate to 60 fps");
+        Assert.Equal(TimeSpan.FromSeconds(1 / CaptureOptions.MinFramesPerSecond), sleeps[0]);
+        // It applies to the frame already being waited for, and to those after it.
+        var interval = TimeSpan.FromSeconds(1 / CaptureOptions.MaxFramesPerSecond);
+        Assert.Equal([TimeSpan.Zero, interval, 2 * interval, 3 * interval], source.Times);
     }
+
+    /// <summary>How long to wait for something that always comes, however busy the machine is.</summary>
+    private static readonly TimeSpan HangLimit = TimeSpan.FromMinutes(1);
 
     /// <summary>Polls until the condition holds or the timeout passes. Returns whether it held.</summary>
     private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
@@ -272,7 +295,7 @@ public class CaptureServiceTests
         service.FrameCaptured += (_, _) => Thread.Sleep(40);
 
         service.Start();
-        Assert.True(WaitUntil(() => source.Calls >= 4, TimeSpan.FromSeconds(10)));
+        Assert.True(WaitUntil(() => source.Calls >= 4, HangLimit));
         service.Stop();
 
         Assert.Equal([false, true, true, true], source.Behind.Take(4)); // the first frame is never late
@@ -299,7 +322,7 @@ public class CaptureServiceTests
 
         service.Start();
         // Only guards against a hang: the capture thread runs below normal priority and can be starved for a while.
-        Assert.True(enough.Wait(TimeSpan.FromMinutes(1)), $"only {source.Calls} frames");
+        Assert.True(enough.Wait(HangLimit), $"only {source.Calls} frames");
         service.Stop();
 
         Assert.Equal([false, false, false], source.Behind);
@@ -344,30 +367,20 @@ public class CaptureServiceTests
         }
     }
 
-    private sealed class EndlessFrameSource : IFrameSource
+    /// <param name="now">What <see cref="Times"/> go by; they stay zero without it.</param>
+    private sealed class EndlessFrameSource(Func<TimeSpan>? now = null) : IFrameSource
     {
-        private int _calls;
-        private long _first;
-        private long _second;
+        private readonly System.Collections.Concurrent.ConcurrentQueue<TimeSpan> _times = new();
 
-        public int Calls => Volatile.Read(ref _calls);
+        public int Calls => _times.Count;
 
-        /// <summary>Time between the first and second call (zero until there is a second).</summary>
-        public TimeSpan GapBetweenFirstTwoCalls =>
-            Volatile.Read(ref _second) == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(Volatile.Read(ref _first), Volatile.Read(ref _second));
+        /// <summary>When each frame was asked for.</summary>
+        public IEnumerable<TimeSpan> Times => _times;
 
         public CapturedFrame? TryGetFrame()
         {
-            var call = Interlocked.Increment(ref _calls);
-            if (call == 1)
-            {
-                Volatile.Write(ref _first, Stopwatch.GetTimestamp());
-            }
-            else if (call == 2)
-            {
-                Volatile.Write(ref _second, Stopwatch.GetTimestamp());
-            }
-            return Frame(call);
+            _times.Enqueue(now?.Invoke() ?? TimeSpan.Zero);
+            return Frame(1);
         }
 
         public void Dispose()

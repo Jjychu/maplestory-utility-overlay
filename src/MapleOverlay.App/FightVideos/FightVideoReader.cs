@@ -18,8 +18,9 @@ namespace MapleOverlay.App.FightVideos;
 /// <param name="SawDamage">Whether Battle Analysis could be read at all.</param>
 /// <param name="CutAtStart">The first fight was already going where the section starts.</param>
 /// <param name="CutAtEnd">The last fight was still going where the section ends.</param>
+/// <param name="NoIcons">There were buffs to look for, but no icons of them for the game's size.</param>
 internal sealed record FightVideoResult(
-    IReadOnlyList<SavedFight> Fights, bool SawBossBar, bool SawDamage, bool CutAtStart = false, bool CutAtEnd = false);
+    IReadOnlyList<SavedFight> Fights, bool SawBossBar, bool SawDamage, bool CutAtStart = false, bool CutAtEnd = false, bool NoIcons = false);
 
 /// <summary>
 /// Goes through a video of the game with the detectors that read the screen in play (<see cref="ProfileDetectorLoader"/>)
@@ -102,7 +103,7 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
 
     // A game played at 1366x768 and enlarged by the recorder has the same quickslot bar, in the same place, as one that enlarges
     // itself to the video's size, so the layout found is right for either.
-    private static RecorderEnlargement? FindEnlargement(IVideoSource video, VideoSection section, string uiScale, CancellationToken cancel)
+    internal static RecorderEnlargement? FindEnlargement(IVideoSource video, VideoSection section, string uiScale, CancellationToken cancel)
     {
         if (uiScale == UiLayout.IdealUi || !RecorderEnlargement.IsPossible(video.Width, video.Height))
         {
@@ -163,7 +164,7 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
         pipeline.SetDetectors(load.Detectors, game);
         var recording = new FightRecording(
             events, clock, new FightSources(() => setup.Skills, () => setup.Buffs, () => setup.Features),
-            fight => fights.Add(fight with { Character = setup.Character }), () => shortest,
+            fight => fights.Add(fight with { Character = setup.Character, Pictures = setup.PicturesIn(fight) }), () => shortest,
             notBefore: section.From > TimeSpan.Zero ? section.From : null);
 
         var bgra = new byte[size.Width * size.Height * CapturedFrame.BytesPerPixel];
@@ -219,7 +220,8 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
         return new FightVideoResult(
             fights, sawBossBar, sawDamage,
             CutAtStart: section.From > TimeSpan.Zero && fights.Count > 0 && WasGoing(fights[0], fights[0].StartedUtc - began - section.From),
-            CutAtEnd: section.To is not null && going && fights.Count > ended);
+            CutAtEnd: section.To is not null && going && fights.Count > ended,
+            NoIcons: setup.HasBuffs && load.Profile is null);
 
         bool WasGoing(SavedFight first, TimeSpan after) => first.Kind == FightKind.Boss
             ? after <= BossSeenWithin
@@ -229,7 +231,8 @@ internal sealed class FightVideoReader(CalibrationProfileStore profiles, TimeSpa
     private ProfileDetectorLoader Loader(FightVideoSetup setup, FightVideoLayout layout, BossFightTracker boss) => new(
         profiles, () => layout.UiScale, () => layout.Bar, () => setup.Quickslots, countdowns: () => setup.Countdowns,
         bossFight: boss, quickslotBar: new QuickslotBarTracker(), charges: () => setup.Charges,
-        ownsChargeIcon: setup.OwnsCharge, fightReadings: () => true, usesIcons: setup.UsesIcons, character: () => setup.Character);
+        ownsChargeIcon: setup.OwnsCharge, fightReadings: () => true, usesIcons: setup.UsesIcons, character: () => setup.Character,
+        ownIcons: setup.Icons);
 
     private sealed class VideoClock(DateTimeOffset began) : IClock
     {

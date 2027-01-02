@@ -907,7 +907,7 @@ internal sealed partial class FightGraphView : FrameworkElement
             if (lines[i].Id is { } id)
             {
                 dc.DrawRectangle(colors.Brush(GraphKeys.Skill(id)), null, new Rect(left, middle - 7, 3, 14));
-                if (_looks.Picture(id) is { } picture)
+                if (_looks.Picture(id, graph.Fight) is { } picture)
                 {
                     SkillPicture.Draw(dc, new Rect(left + 7, middle - 8, 16, 16), picture);
                 }

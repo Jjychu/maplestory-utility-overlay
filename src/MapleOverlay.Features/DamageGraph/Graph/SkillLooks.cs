@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -14,24 +15,27 @@ internal interface ISkillLooks
     /// <param name="fight">Its own saved names come first, so an old fight reads as it did then.</param>
     string Name(string? id, SavedFight fight);
 
-    /// <summary>Null if there is none.</summary>
-    ImageSource? Picture(string? id);
+    /// <param name="fight">Its own saved pictures come first.</param>
+    /// <returns>Null if there is none.</returns>
+    ImageSource? Picture(string? id, SavedFight fight);
 
     /// <summary>The most common strong colour of its picture; white for a grey one, null without one.</summary>
-    AlertColor? Color(string id) => null;
+    /// <param name="ownOnly">Only the fight's own picture counts, not what is set up now.</param>
+    AlertColor? Color(string id, SavedFight fight, bool ownOnly) => null;
 
     /// <summary>Whether the icon of this burst's own buff is set up.</summary>
     bool HasBurstIcon(BurstKind kind) => false;
 }
 
 /// <summary>
-/// Names from the fight, else what is set up now, else made from the id. Pictures from what is set up now, else the calibrated icons.
+/// Names from the fight, else what is set up now, else made from the id. Pictures from the fight, else what is set up now, else the calibrated icons.
 /// </summary>
 /// <param name="find">What is set up now under an id, in any feature.</param>
 internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedItem?>? find = null, Func<BurstKind, bool>? burstIcons = null) : ISkillLooks
 {
     private readonly Dictionary<string, ImageSource?> _pictures = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AlertColor?> _colors = new(StringComparer.Ordinal);
+    private readonly ConditionalWeakTable<RecordedPicture, ImageSource> _own = [];
 
     public bool HasBurstIcon(BurstKind kind) => burstIcons?.Invoke(kind) == true;
 
@@ -43,9 +47,13 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
         : BurstCooldowns.IsBurstBuff(id) ? NameFromId(id)
         : id is BurstCooldowns.MiniBurstId or RecordedSkill.MiniBurstId ? GraphText.Name(BurstKind.MiniBurst) : null;
 
-    public ImageSource? Picture(string? id)
+    public ImageSource? Picture(string? id, SavedFight fight)
     {
         id ??= KnownIcons.BossBind;
+        if (Own(id, fight) is { } own)
+        {
+            return _own.GetValue(own, p => IconBitmap.From(p.ToImage()!));
+        }
         if (!_pictures.TryGetValue(id, out var picture))
         {
             _pictures[id] = picture = Image(id) is { } image ? IconBitmap.From(image) : null;
@@ -53,14 +61,24 @@ internal sealed class SkillLooks(ITemplateImages? images, Func<string, WatchedIt
         return picture;
     }
 
-    public AlertColor? Color(string id)
+    public AlertColor? Color(string id, SavedFight fight, bool ownOnly)
     {
+        if (Own(id, fight) is { } own)
+        {
+            return IconColor.Of(own.ToImage());
+        }
+        if (ownOnly)
+        {
+            return null;
+        }
         if (!_colors.TryGetValue(id, out var color))
         {
             _colors[id] = color = IconColor.Of(Image(id));
         }
         return color;
     }
+
+    private static RecordedPicture? Own(string id, SavedFight fight) => fight.Pictures?.GetValueOrDefault(id) is { } own && own.ToImage() is not null ? own : null;
 
     private TemplateImageData? Image(string id) => (find?.Invoke(id)?.Picture ?? images?.Get(id)) is { Width: > 0, Height: > 0 } image ? image : null;
 

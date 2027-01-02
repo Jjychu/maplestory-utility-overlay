@@ -14,7 +14,7 @@ A small Windows overlay for MapleStory (GMS, PC). It shows alerts on top of the 
 
 You need Windows (tested on Windows 11) and MapleStory (GMS, PC) in **windowed or borderless** mode. Exclusive fullscreen doesn't work.
 
-1. From [MapleOverlay 1.0.0-beta.6](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.6), download `MapleOverlay-1.0.0-beta.6-win-x64.zip`.
+1. From [MapleOverlay 1.0.0-beta.7](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.7), download `MapleOverlay-1.0.0-beta.7-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
@@ -45,7 +45,7 @@ This is a **beta**, so some features may not work perfectly. The app tells you w
 
 - Logs each boss fight or training run and graphs damage, DPS and boss HP, with your bursts, skills and buffs under it.
 - Stats for every burst, the time between them, your skills and buffs.
-- Reads a video you recorded into a graph, or plays it beside one.
+- Reads a video you recorded into a graph, without the game or a calibration, or plays it beside one.
 
 ### Characters and Controls
 
@@ -70,11 +70,12 @@ This is a **beta**, so some features may not work perfectly. The app tells you w
 
 ## Known Issues
 
-In 1.0.0-beta.6:
+In 1.0.0-beta.7:
 
 - Classes whose skill or buff icons look very similar might run into issues, with one icon taken for another.
 - The damage graph has had little use in real fights, so a use or a phase can be missed or counted wrongly. You can rename, merge and delete phases by hand.
-- The new banner styles and Edit Layout tools are new in this beta and not yet tried in game.
+- The banner styles and Edit Layout tools have been little tried in game.
+- Setting up what to look for on a video is new in this beta. Ascent and Ring of Restraint picked that way haven't been checked on a real recording yet, and the window uses a lot of memory while it is open.
 - A mini-game with its own HP bar between boss phases shows up as a jump in the boss HP line.
 - A skill reused and reset again almost at once, for example while holding its key, can be missed.
 - If the settings file can't be read at start, the app looks empty. The file is kept, and restarting brings everything back.
