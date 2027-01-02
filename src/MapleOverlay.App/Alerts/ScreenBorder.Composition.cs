@@ -14,19 +14,22 @@ internal static partial class ScreenBorder
     /// <summary>
     /// How <paramref name="pattern"/> is made for <see cref="CompositionGlowWindow"/>, or null for one that only WPF draws.
     /// </summary>
-    public static Func<CompositionStage, PixelRect, CompositionLook>? Composed(AlertColor color, ScreenGlowPattern pattern, bool repeat, double speed, int corners, int? barPercent = null) => pattern switch
+    public static Func<CompositionStage, PixelRect, CompositionLook>? Composed(AlertColor color, ScreenGlowPattern pattern, bool repeat, double speed, int corners, int? barPercent = null, ScreenGlowArea area = ScreenGlowArea.Own) =>
+        Composed(color, pattern, repeat, speed, corners, barPercent, ScreenGlowLimits.AreaOf(pattern, area) == ScreenGlowArea.Edges);
+
+    private static Func<CompositionStage, PixelRect, CompositionLook>? Composed(AlertColor color, ScreenGlowPattern pattern, bool repeat, double speed, int corners, int? barPercent, bool edges) => pattern switch
     {
-        ScreenGlowPattern.Rain => Parts(speed, parts => ComposedRain(parts, color)),
-        ScreenGlowPattern.Embers => Parts(speed, parts => ComposedEmbers(parts, color)),
+        ScreenGlowPattern.Rain => Parts(speed, parts => ComposedRain(parts, color, edges)),
+        ScreenGlowPattern.Embers => Parts(speed, parts => ComposedEmbers(parts, color, edges)),
         ScreenGlowPattern.Aurora => Parts(speed, parts => ComposedAurora(parts, color, speed)),
-        ScreenGlowPattern.SparkleEdge => Parts(speed, parts => ComposedSparkles(parts, color)),
+        ScreenGlowPattern.SparkleEdge => Parts(speed, parts => ComposedSparkles(parts, color, edges)),
         ScreenGlowPattern.Scanline => Parts(speed, parts => ComposedScanline(parts, color)),
-        ScreenGlowPattern.PetalFall => Parts(speed, parts => ComposedPetals(parts, color)),
-        ScreenGlowPattern.Fireflies => Parts(speed, parts => ComposedFireflies(parts, color)),
-        ScreenGlowPattern.Fireworks => Parts(speed, parts => ComposedFireworks(parts, color)),
+        ScreenGlowPattern.PetalFall => Parts(speed, parts => ComposedPetals(parts, color, edges)),
+        ScreenGlowPattern.Fireflies => Parts(speed, parts => ComposedFireflies(parts, color, edges)),
+        ScreenGlowPattern.Fireworks => Parts(speed, parts => ComposedFireworks(parts, color, edges)),
         ScreenGlowPattern.CinemaBars => Parts(speed, parts => ComposedCinemaBars(parts, color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat)),
         ScreenGlowPattern.CornerBlooms => (stage, bounds) => ComposedBlooms(stage, bounds, color, repeat, speed is > 0 and <= 4 ? speed : 1, corners),
-        ScreenGlowPattern.Sandstorm => (stage, bounds) => Sketches.ComposedSand(stage, bounds, color, speed is > 0 and <= 4 ? speed : 1),
+        ScreenGlowPattern.Sandstorm => (stage, bounds) => Sketches.ComposedSand(stage, bounds, color, speed is > 0 and <= 4 ? speed : 1, edges),
         _ => null,
     };
 

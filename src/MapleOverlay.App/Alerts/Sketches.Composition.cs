@@ -48,7 +48,7 @@ internal static partial class Sketches
     /// Its haze changes shape all the time, which a picture can't: here it is two pictures of such haze, sliding over each other at the speeds
     /// of its two layers of noise.
     /// </summary>
-    public static CompositionLook ComposedSand(CompositionStage stage, PixelRect bounds, AlertColor color, double speed)
+    public static CompositionLook ComposedSand(CompositionStage stage, PixelRect bounds, AlertColor color, double speed, bool edges = false)
     {
         var compositor = stage.Compositor;
         var look = new CompositionLook(compositor.CreateContainerVisual());
@@ -61,7 +61,7 @@ internal static partial class Sketches
             var jump = look.Hold(compositor.CreateStepEasingFunction(1)); // stays, and is there at once at the end
 
             var haze = look.Group();
-            var clear = look.Hold(compositor.CreateSurfaceBrush(look.Hold(stage.Upload(HazeMask(h)))));
+            var clear = look.Hold(compositor.CreateSurfaceBrush(look.Hold(stage.Upload(HazeMask(h, edges)))));
             clear.Stretch = CompositionStretch.Fill;
             for (var layer = 0; layer < HazeLayers.Length; layer++)
             {
@@ -98,25 +98,30 @@ internal static partial class Sketches
 
             var sand = look.Group();
             var high = h + ClumpHeight; // a clump comes round out of sight
-            foreach (var clump in Clumps)
+            foreach (var clump in edges ? EdgeClumps : Clumps)
             {
-                var picture = ClumpPicture(clump, c, k);
+                var level = clump.Level(h);
+                // Along the edges it stays at its height, so how faint each streak is can be part of the picture.
+                var picture = ClumpPicture(clump, c, k, edges ? y => Band(level - ClumpHeight + y, h) : null);
                 var flock = look.Hold(compositor.CreateSpriteVisual());
                 flock.Brush = look.Hold(compositor.CreateSurfaceBrush(look.Hold(stage.Upload(picture))));
                 flock.Size = new Vector2(picture.PixelWidth, picture.PixelHeight);
 
                 using var fly = compositor.CreateVector3KeyFrameAnimation();
-                using var fade = compositor.CreateScalarKeyFrameAnimation();
-                foreach (var (at, px, py, again) in clump.Path(high))
+                using var fade = edges ? null : compositor.CreateScalarKeyFrameAnimation();
+                foreach (var (at, px, py, again) in edges ? clump.LevelPath(h) : clump.Path(high))
                 {
                     var easing = again ? (CompositionEasingFunction)jump : linear;
                     fly.InsertKeyFrame((float)at, new Vector3((float)((px - ClumpWidth) * k), (float)((py - ClumpHeight) * k), 0), easing);
-                    fade.InsertKeyFrame((float)at, (float)Clear(px - ClumpWidth / 2, py - ClumpHeight / 2, h, 0.42), easing);
+                    fade?.InsertKeyFrame((float)at, (float)Clear(px - ClumpWidth / 2, py - ClumpHeight / 2, h, 0.42), easing);
                 }
                 Forever(fly, ClumpTrack / clump.Speed);
-                Forever(fade, ClumpTrack / clump.Speed);
                 flock.StartAnimation("Offset", fly);
-                flock.StartAnimation("Opacity", fade);
+                if (fade is not null)
+                {
+                    Forever(fade, ClumpTrack / clump.Speed);
+                    flock.StartAnimation("Opacity", fade);
+                }
                 sand.Children.InsertAtTop(flock);
             }
             return look;
@@ -145,6 +150,9 @@ internal static partial class Sketches
     /// </summary>
     internal static readonly Clump[] Clumps = MakeClumps();
 
+    /// <summary>Those that fly along the top and bottom with "Edges": every other one, as far apart there as they are over the whole screen.</summary>
+    internal static readonly Clump[] EdgeClumps = [.. Clumps.Where((_, i) => i % 2 == 0)];
+
     private static Clump[] MakeClumps()
     {
         var r = Rng(62);
@@ -161,6 +169,18 @@ internal static partial class Sketches
     internal sealed record Clump(int Number, double Start, double Down, double Near, (Streak Streak, Point At)[] Members)
     {
         public double Speed => 380 + Near * 620;
+
+        /// <summary>How low its bottom is with "Edges", on a screen <paramref name="h"/> high: at the top and at the bottom in turn.</summary>
+        public double Level(double h) => Number / 2 % 2 == 0 ? ClumpHeight - Down * 20 : h + Down * 20;
+
+        /// <summary>As <see cref="Path"/>, but level, swaying a little.</summary>
+        public IEnumerable<(double At, double Px, double Py, bool Again)> LevelPath(double h)
+        {
+            foreach (var (at, px, again) in StreakSteps(Start, ClumpTrack))
+            {
+                yield return (at, px, Level(h) + Math.Sin(px / 170 + Number) * 12, again);
+            }
+        }
 
         /// <summary>
         /// Where its bottom right corner is, when (0 to 1), on a field <paramref name="high"/> high: <see cref="StreakSteps"/> with its height, and with
@@ -197,7 +217,7 @@ internal static partial class Sketches
         }
     }
 
-    private static BitmapSource ClumpPicture(Clump clump, Paint c, double k)
+    private static BitmapSource ClumpPicture(Clump clump, Paint c, double k, Func<double, double>? strength = null)
     {
         var visual = new DrawingVisual();
         using (var x = visual.RenderOpen())
@@ -205,7 +225,7 @@ internal static partial class Sketches
             x.PushTransform(new ScaleTransform(k, k));
             foreach (var ((_, _, near, light), at) in clump.Members)
             {
-                x.DrawLine(Line(c[0.22 + near * 0.5, 0.15 + light * 0.6], 0.8 + near * 1.3, PenLineCap.Round),
+                x.DrawLine(Line(c[(0.22 + near * 0.5) * (strength?.Invoke(at.Y) ?? 1), 0.15 + light * 0.6], 0.8 + near * 1.3, PenLineCap.Round),
                     at, new Point(at.X - 6 - near * 20, at.Y - 0.4 - near * 1.3));
             }
         }
@@ -303,8 +323,8 @@ internal static partial class Sketches
         }
     }
 
-    /// <summary>How much of the haze shows where: fainter over the middle.</summary>
-    private static BitmapSource HazeMask(double h)
+    /// <summary>How much of the haze shows where: fainter over the middle, or only along the top and bottom.</summary>
+    private static BitmapSource HazeMask(double h, bool edges)
     {
         const int width = 160;
         var pixels = new byte[width * HazeRows * 4];
@@ -312,7 +332,8 @@ internal static partial class Sketches
         {
             for (var i = 0; i < width; i++)
             {
-                var share = (byte)Math.Round(255 * Clear((i + 0.5) * ScreenWidth / width, (j + 0.5) * h / HazeRows, h, 0.4));
+                var down = (j + 0.5) * h / HazeRows;
+                var share = (byte)Math.Round(255 * (edges ? Band(down, h) : Clear((i + 0.5) * ScreenWidth / width, down, h, 0.4)));
                 pixels.AsSpan((j * width + i) * 4, 4).Fill(share);
             }
         }

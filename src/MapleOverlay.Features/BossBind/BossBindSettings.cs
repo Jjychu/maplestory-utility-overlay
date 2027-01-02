@@ -281,6 +281,13 @@ public sealed class BossBindSettings : INotifyPropertyChanged, ISoundChoice, ISc
         set => _look.Sides = value;
     }
 
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowArea>))]
+    public ScreenGlowArea Area
+    {
+        get => _look.Area;
+        set => _look.Area = value;
+    }
+
     public bool Repeat
     {
         get => _look.Repeat;

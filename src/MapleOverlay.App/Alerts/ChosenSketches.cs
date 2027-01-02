@@ -570,7 +570,7 @@ internal static partial class Sketches
         x.DrawLine(edge, new Point(0, -l * 0.06), new Point(w * 0.05, -l * 0.82));
     }
 
-    private static void RavenScreen(DrawingContext x, double h, double t, Paint c)
+    private static void RavenScreen(DrawingContext x, double h, double t, Paint c, bool edges)
     {
         const double w = ScreenWidth;
         for (var i = 0; i < 22; i++)
@@ -578,8 +578,14 @@ internal static partial class Sketches
             var r = Rng(i * 23 + 4);
             double z = 17 + Math.Pow(r(), 2) * 34, speed = 120 + z * 4.2;
             var a = Wrap(r() * (w + 240) + t * speed, w + 240) - 120;
-            var b = 40 + r() * (h - 150) + Math.Sin(t * 1.3 + i) * 20 - a / w * 40;
-            x.PushOpacity(0.42 + 0.58 * Soft(160, 470, Math.Abs(a - w / 2)));
+            var down = r();
+            var b = 40 + down * (h - 150) + Math.Sin(t * 1.3 + i) * 20 - a / w * 40;
+            if (edges)
+            {
+                // Level, along the top and the bottom in turn.
+                b = (i % 2 == 0 ? 35 + down * 75 : h - 110 + down * 75) + Math.Sin(t * 1.3 + i) * 12;
+            }
+            x.PushOpacity(edges ? 1 : 0.42 + 0.58 * Soft(160, 470, Math.Abs(a - w / 2)));
             Move(x, a, b, (-0.1 + Math.Cos(t * 1.3 + i) * 0.13));
             Raven(x, z, t * (8 + r() * 4) + i * 2, c[1, -0.9], c[0.8, 0.15]);
             Back(x, 3);
@@ -587,7 +593,7 @@ internal static partial class Sketches
         for (var i = 0; i < 16; i++)
         {
             var r = Rng(i * 7 + 60);
-            var a = r() * w + Math.Sin(t * 1.5 + i) * 26;
+            var a = ScreenBorder.Across(r(), w, edges) + Math.Sin(t * 1.5 + i) * 26;
             var b = Wrap(r() * h + t * (34 + r() * 30), h + 40) - 20;
             x.PushOpacity(0.75 * Clear(a, b, h, 0.4));
             Move(x, a, b, (Math.Sin(t * 1.5 + i) + i));
@@ -596,7 +602,7 @@ internal static partial class Sketches
         }
     }
 
-    private static void DustScreen(DrawingContext x, double h, double t, Paint c)
+    private static void DustScreen(DrawingContext x, double h, double t, Paint c, bool edges)
     {
         const double w = ScreenWidth;
         var speck = Brush(c[0.8, 0.6]);
@@ -606,7 +612,12 @@ internal static partial class Sketches
             var a = Wrap(r() * w + t * (12 + r() * 26) + Math.Sin(t + i) * 10, w);
             var b = Wrap(r() * h + t * (16 + r() * 34), h);
             var twinkle = Math.Pow(Math.Max(0, Math.Sin(t * (2 + r() * 2.4) + r() * Tau)), 5);
-            var k = 0.38 + 0.62 * Soft(130, 450, Math.Abs(a - w / 2));
+            // They drift as ever, but with "Edges" they are only seen near one.
+            var k = edges ? 1 - Soft(70, 180, EdgeOf(a, b, h)) : 0.38 + 0.62 * Soft(130, 450, Math.Abs(a - w / 2));
+            if (k < 0.01)
+            {
+                continue;
+            }
             x.PushOpacity(k * (0.35 + 0.65 * twinkle));
             if (twinkle > 0.12) Star(x, a, b, (5 + r() * 15) * twinkle, c);
             else x.DrawEllipse(speck, null, new Point(a, b), 1.6, 1.6);

@@ -40,10 +40,10 @@ internal static partial class ScreenBorder
         or ScreenGlowPattern.Fireflies or ScreenGlowPattern.Fireworks or ScreenGlowPattern.CinemaBars);
 
     /// <summary>The look at full strength, without its fade.</summary>
-    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, double speed = 1, int corners = (int)ScreenCorners.All, int? sizePercent = null, int sides = (int)ScreenSides.All)
+    public static Grid Build(AlertColor color, ScreenGlowPattern pattern = ScreenGlowPattern.Edges, int? barPercent = null, bool repeat = false, double speed = 1, int corners = (int)ScreenCorners.All, int? sizePercent = null, int sides = (int)ScreenSides.All, ScreenGlowArea area = ScreenGlowArea.Own)
     {
         _pace = speed is > 0 and <= 4 ? speed : 1;
-        var root = Picture(color, pattern, barPercent, repeat, corners, (sizePercent ?? ScreenGlowLimits.DefaultSizePercent) / 100.0, sides);
+        var root = Picture(color, pattern, barPercent, repeat, corners, (sizePercent ?? ScreenGlowLimits.DefaultSizePercent) / 100.0, sides, ScreenGlowLimits.AreaOf(pattern, area) == ScreenGlowArea.Edges);
         _pace = 1;
         return root;
     }
@@ -57,20 +57,20 @@ internal static partial class ScreenBorder
         animation.SpeedRatio = _pace;
     }
 
-    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, int corners, double size, int sides) => pattern switch
+    private static Grid Picture(AlertColor color, ScreenGlowPattern pattern, int? barPercent, bool repeat, int corners, double size, int sides, bool edges) => pattern switch
     {
         ScreenGlowPattern.Vignette => Vignette(color, size),
         ScreenGlowPattern.SolidFrame or ScreenGlowPattern.NeonFrame or ScreenGlowPattern.CornerMarks =>
             new Grid { Children = { new PlainFrame(color, pattern, size, sides, corners) } },
         ScreenGlowPattern.WholeScreen => WholeScreen(color),
-        ScreenGlowPattern.Rain => Rain(color),
-        ScreenGlowPattern.Embers => Embers(color),
+        ScreenGlowPattern.Rain => Rain(color, edges),
+        ScreenGlowPattern.Embers => Embers(color, edges),
         ScreenGlowPattern.Aurora => Aurora(color),
-        ScreenGlowPattern.SparkleEdge => SparkleEdge(color),
+        ScreenGlowPattern.SparkleEdge => SparkleEdge(color, edges),
         ScreenGlowPattern.Scanline => Scanline(color),
-        ScreenGlowPattern.PetalFall => Petals(color),
-        ScreenGlowPattern.Fireflies => Fireflies(color),
-        ScreenGlowPattern.Fireworks => Fireworks(color),
+        ScreenGlowPattern.PetalFall => Petals(color, edges),
+        ScreenGlowPattern.Fireflies => Fireflies(color, edges),
+        ScreenGlowPattern.Fireworks => Fireworks(color, edges),
         ScreenGlowPattern.CinemaBars => CinemaBars(color, (barPercent ?? ScreenGlowLimits.DefaultBarPercent) / 100.0, repeat),
         ScreenGlowPattern.CornerBlooms => CornerBlooms(color, repeat, corners),
         ScreenGlowPattern.BladeCuts or ScreenGlowPattern.Constellation or ScreenGlowPattern.ConstellationDrift or ScreenGlowPattern.Bloom
@@ -78,7 +78,7 @@ internal static partial class ScreenBorder
             or ScreenGlowPattern.BlossomBranch or ScreenGlowPattern.ThornBriar or ScreenGlowPattern.BambooGrove or ScreenGlowPattern.GildedDeco
             or ScreenGlowPattern.ChaosClaws or ScreenGlowPattern.ChaosBurst or ScreenGlowPattern.DiamondDust or ScreenGlowPattern.RavenFlock
             or ScreenGlowPattern.TalismanBurst or ScreenGlowPattern.TalismanBurn
-            or ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond => new Grid { Children = { Sketches.Screen(color, pattern, repeat, _pace, corners) } },
+            or ScreenGlowPattern.CollapsingStar or ScreenGlowPattern.SpellCircle or ScreenGlowPattern.LastSecond => new Grid { Children = { Sketches.Screen(color, pattern, repeat, _pace, corners, edges) } },
         _ => Edges(color, size, sides),
     };
 
@@ -143,9 +143,9 @@ internal static partial class ScreenBorder
     /// Streaks of colour falling over the whole screen. The streaks are laid out once the size is known and each falls on its own animation, starting part way
     /// down so the screen is never empty.
     /// </summary>
-    private static Grid Rain(AlertColor color) => Sized((canvas, width, height) =>
+    private static Grid Rain(AlertColor color, bool edges) => Sized((canvas, width, height) =>
     {
-        foreach (var (left, length, seconds, offset) in RainStreaks(width, height))
+        foreach (var (left, length, seconds, offset) in RainStreaks(width, height, edges))
         {
             var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
             brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0));
@@ -165,13 +165,31 @@ internal static partial class ScreenBorder
         }
     });
 
+    /// <summary>How many streaks Rain has over the whole screen, and along its two sides.</summary>
+    internal const int RainCount = 70, RainEdgeCount = 36;
+
+    /// <summary>How far in from the left and right side things fall or rise with "Edges", as a share of the width.</summary>
+    internal const double StripShare = 0.14;
+
+    /// <summary>Where across the screen <paramref name="share"/> (0 to 1) is: anywhere, or only in the strips along the two sides, more of it towards the very edge.</summary>
+    internal static double Across(double share, double width, bool edges)
+    {
+        if (!edges)
+        {
+            return share * width;
+        }
+        var right = share >= 0.5;
+        var depth = Math.Pow(right ? share * 2 - 1 : share * 2, 1.3) * StripShare * width;
+        return right ? width - depth : depth;
+    }
+
     /// <summary>The streaks of Rain: where across, how long, how many seconds one fall takes and how much of it is behind it at the start (0 to 1).</summary>
-    private static IEnumerable<(double Left, double Length, double Seconds, double Offset)> RainStreaks(double width, double height)
+    internal static IEnumerable<(double Left, double Length, double Seconds, double Offset)> RainStreaks(double width, double height, bool edges)
     {
         var random = new Random(7);
-        for (var i = 0; i < 70; i++)
+        for (var i = 0; i < (edges ? RainEdgeCount : RainCount); i++)
         {
-            var left = random.NextDouble() * width;
+            var left = Across(random.NextDouble(), width, edges);
             var length = height * (0.06 + random.NextDouble() * 0.1);
             var seconds = 1.1 + random.NextDouble() * 1.5;
             yield return (left, length, seconds, random.NextDouble());
@@ -179,7 +197,7 @@ internal static partial class ScreenBorder
     }
 
     /// <summary>Sparks drifting up the screen.</summary>
-    private static Grid Embers(AlertColor color)
+    private static Grid Embers(AlertColor color, bool edges)
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var spark = GlowVisuals.Lighten(c, 0.5);
@@ -197,7 +215,7 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            foreach (var (size, seconds, left, offset) in EmberSparks(width))
+            foreach (var (size, seconds, left, offset) in EmberSparks(width, edges))
             {
                 var rise = new TranslateTransform();
                 var ember = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(spark), RenderTransform = rise, Opacity = 0 };
@@ -220,14 +238,14 @@ internal static partial class ScreenBorder
     }
 
     /// <summary>The sparks of Embers: how big, how many seconds one rise takes, where across and how much of the rise is behind it at the start (0 to 1).</summary>
-    private static IEnumerable<(double Size, double Seconds, double Left, double Offset)> EmberSparks(double width)
+    internal static IEnumerable<(double Size, double Seconds, double Left, double Offset)> EmberSparks(double width, bool edges)
     {
         var random = new Random(5);
-        for (var i = 0; i < EmberCount; i++)
+        for (var i = 0; i < (edges ? EmberEdgeCount : EmberCount); i++)
         {
             var size = EmberMinSize + random.NextDouble() * EmberSizeRange;
             var seconds = 3.2 + random.NextDouble() * 3.2;
-            var left = random.NextDouble() * width;
+            var left = Across(random.NextDouble(), width, edges);
             yield return (size, seconds, left, random.NextDouble());
         }
     }
@@ -237,6 +255,9 @@ internal static partial class ScreenBorder
 
     /// <summary>How many sparks the Embers pattern has on screen.</summary>
     internal const int EmberCount = 45;
+
+    /// <summary>The same along the two sides only.</summary>
+    internal const int EmberEdgeCount = 28;
 
     /// <summary>Below this saturation a colour counts as grey: shifting its hue would show nothing (or a colour that was not picked).</summary>
     internal const double GreySaturation = 0.12;
@@ -373,10 +394,13 @@ internal static partial class ScreenBorder
     /// <summary>How many petals the petal drift has.</summary>
     internal const int ScreenPetalCount = 60;
 
+    /// <summary>The same along the two sides only.</summary>
+    internal const int EdgePetalCount = 34;
+
     /// <summary>
     /// Petals tumbling down over the whole screen, swaying as they go. They start part way down, so the screen is never empty.
     /// </summary>
-    private static Grid Petals(AlertColor color)
+    private static Grid Petals(AlertColor color, bool edges)
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
@@ -393,7 +417,7 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            foreach (var (x, lean, size, seconds, offset) in DriftingPetals(width, height))
+            foreach (var (x, lean, size, seconds, offset) in DriftingPetals(width, height, edges))
             {
                 var petal = GlowVisuals.Petal(c, size);
                 var spin = new RotateTransform();
@@ -422,14 +446,15 @@ internal static partial class ScreenBorder
     /// The petals of PetalFall: where across it starts, how far it leans on the way, how big, how many seconds one fall takes and how much of it is behind
     /// it at the start (0 to 1).
     /// </summary>
-    private static IEnumerable<(double X, double Lean, double Size, double Seconds, double Offset)> DriftingPetals(double width, double height)
+    internal static IEnumerable<(double X, double Lean, double Size, double Seconds, double Offset)> DriftingPetals(double width, double height, bool edges)
     {
         var random = new Random(17);
-        for (var i = 0; i < ScreenPetalCount; i++)
+        for (var i = 0; i < (edges ? EdgePetalCount : ScreenPetalCount); i++)
         {
             var left = i % 2 == 0;
-            var x = random.NextDouble() * width;
-            var lean = (left ? 1 : -1) * width * 0.04;
+            var x = Across(random.NextDouble(), width, edges);
+            // Along the sides they lean less, and never out of the screen.
+            var lean = edges ? (x < width / 2 ? 1 : -1) * width * 0.02 : (left ? 1 : -1) * width * 0.04;
             var size = height * (0.012 + 0.014 * random.NextDouble());
             var seconds = 3 + random.NextDouble() * 2.5;
             yield return (x, lean, size, seconds, random.NextDouble());
@@ -475,6 +500,24 @@ internal static partial class ScreenBorder
     /// <summary>How many fireflies there are, how many sparks each firework has, and how many fireworks take turns.</summary>
     internal const int FireflyCount = 40, FireworkSparks = 16, FireworkCount = 8;
 
+    /// <summary>How many fireflies and stars there are spread over the whole screen: more than round its edge, as there is more to fill.</summary>
+    internal const int FireflyScreenCount = 56, StarScreenCount = 72;
+
+    /// <summary>
+    /// Place number <paramref name="i"/> of things spread over the whole screen, moved a little by two random numbers (0 to 1): evenly, where random
+    /// places alone would leave bunches and holes.
+    /// </summary>
+    internal static (double X, double Y) Spread(int i, double a, double b, double width, double height)
+    {
+        static double Share(double at) => 0.02 + 0.96 * (at - Math.Floor(at));
+        return (width * Share(0.5 + i * 0.7548776662 + (a - 0.5) * 0.07), height * Share(0.5 + i * 0.5698402910 + (b - 0.5) * 0.12));
+    }
+
+    /// <summary>The middles of the fireworks as shares of the screen, in an order that jumps about: all over it, or near its edges.</summary>
+    internal static Point[] FireworkCentres(bool edges) => edges
+        ? [new(0.08, 0.26), new(0.92, 0.72), new(0.7, 0.1), new(0.3, 0.9), new(0.92, 0.24), new(0.08, 0.7), new(0.7, 0.9), new(0.3, 0.1)]
+        : [new(0.14, 0.22), new(0.7, 0.68), new(0.86, 0.2), new(0.3, 0.72), new(0.55, 0.18), new(0.1, 0.6), new(0.9, 0.55), new(0.4, 0.4)];
+
     /// <summary>How long until a firework bursts again. They take turns evenly over it: under three bursts a second.</summary>
     internal const double FireworkSeconds = 3.2;
 
@@ -482,10 +525,10 @@ internal static partial class ScreenBorder
     private const double FireworkBurstShare = 0.4;
 
     /// <summary>Small lights wandering and glimmering in a band round the edge of the screen.</summary>
-    private static Grid Fireflies(AlertColor color) => Sized((canvas, width, height) =>
+    private static Grid Fireflies(AlertColor color, bool edges) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
-        foreach (var (x, y, size, a, b, seconds) in FireflyDots(width, height))
+        foreach (var (x, y, size, a, b, seconds) in FireflyDots(width, height, edges))
         {
             var dot = GlowVisuals.SoftDot(c, size);
             var move = new TranslateTransform();
@@ -498,12 +541,13 @@ internal static partial class ScreenBorder
     });
 
     /// <summary>The lights of Fireflies: the middle of each one's path, its size, where in its two waves it starts (0 to 1) and how many seconds one round takes.</summary>
-    private static IEnumerable<(double X, double Y, double Size, double A, double B, double Seconds)> FireflyDots(double width, double height)
+    internal static IEnumerable<(double X, double Y, double Size, double A, double B, double Seconds)> FireflyDots(double width, double height, bool edges)
     {
         var random = new Random(23);
-        for (var i = 0; i < FireflyCount; i++)
+        for (var i = 0; i < (edges ? FireflyCount : FireflyScreenCount); i++)
         {
-            var (x, y) = BorderBandPoint(random.NextDouble() * 2 * (width + height), height * (0.02 + 0.13 * random.NextDouble()), width, height);
+            var (along, depth) = (random.NextDouble(), random.NextDouble());
+            var (x, y) = edges ? BorderBandPoint(along * 2 * (width + height), height * (0.02 + 0.13 * depth), width, height) : Spread(i, along, depth, width, height);
             var size = height * (0.018 + 0.02 * random.NextDouble());
             double a = random.NextDouble(), b = random.NextDouble(), seconds = 2.5 + random.NextDouble() * 2;
             yield return (x, y, size, a, b, seconds);
@@ -600,15 +644,10 @@ internal static partial class ScreenBorder
     }
 
     /// <summary>Small fireworks all over the screen, one after another: rays shoot out, sag a little and fade.</summary>
-    private static Grid Fireworks(AlertColor color) => Sized((canvas, width, height) =>
+    private static Grid Fireworks(AlertColor color, bool edges) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
-        // Spread over the whole screen, in an order that jumps about.
-        Point[] centres =
-        [
-            new(width * 0.14, height * 0.22), new(width * 0.7, height * 0.68), new(width * 0.86, height * 0.2), new(width * 0.3, height * 0.72),
-            new(width * 0.55, height * 0.18), new(width * 0.1, height * 0.6), new(width * 0.9, height * 0.55), new(width * 0.4, height * 0.4),
-        ];
+        var centres = FireworkCentres(edges);
         var (length, thick) = (height * 0.075, Math.Max(2, height * 0.006));
         // Clear at the inner end, the colour, then nearly white at the tip.
         var fill = new LinearGradientBrush(
@@ -618,7 +657,7 @@ internal static partial class ScreenBorder
         fill.Freeze();
         for (var k = 0; k < FireworkCount; k++)
         {
-            var centre = centres[k];
+            var centre = new Point(width * centres[k].X, height * centres[k].Y);
             var offset = (double)(FireworkCount - k) / FireworkCount % 1;
             for (var i = 0; i < FireworkSparks; i++)
             {
@@ -680,11 +719,11 @@ internal static partial class ScreenBorder
         }
     });
 
-    /// <summary>How many stars the Sparkle edge pattern has.</summary>
+    /// <summary>How many stars the Sparkle pattern has.</summary>
     internal const int StarCount = 46;
 
     /// <summary>Stars twinkling in the border band.</summary>
-    private static Grid SparkleEdge(AlertColor color)
+    private static Grid SparkleEdge(AlertColor color, bool edges)
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var star = GlowVisuals.Lighten(c, 0.6);
@@ -702,7 +741,7 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            foreach (var (x, y, radius, seconds, offset) in SparkleStars(width, height))
+            foreach (var (x, y, radius, seconds, offset) in SparkleStars(width, height, edges))
             {
                 var scale = new ScaleTransform(1, 1, 0, 0);
                 var sparkle = new Path { Data = StarGeometry(radius), Fill = new SolidColorBrush(star), Opacity = 0, RenderTransform = scale };
@@ -723,14 +762,15 @@ internal static partial class ScreenBorder
         return root;
     }
 
-    /// <summary>The stars of Sparkle edge: where, how large, how many seconds one twinkle takes and how much of it is behind it at the start (0 to 1).</summary>
-    private static IEnumerable<(double X, double Y, double Radius, double Seconds, double Offset)> SparkleStars(double width, double height)
+    /// <summary>The stars of Sparkle: where, how large, how many seconds one twinkle takes and how much of it is behind it at the start (0 to 1).</summary>
+    internal static IEnumerable<(double X, double Y, double Radius, double Seconds, double Offset)> SparkleStars(double width, double height, bool edges)
     {
         var random = new Random(11);
         var around = 2 * (width + height);
-        for (var i = 0; i < StarCount; i++)
+        for (var i = 0; i < (edges ? StarCount : StarScreenCount); i++)
         {
-            var (x, y) = BorderBandPoint(random.NextDouble() * around, 4 + random.NextDouble() * 44, width, height);
+            var (along, depth) = (random.NextDouble(), random.NextDouble());
+            var (x, y) = edges ? BorderBandPoint(along * around, 4 + depth * 44, width, height) : Spread(i, along, depth, width, height);
             var radius = 5 + random.NextDouble() * 8;
             var seconds = 0.9 + random.NextDouble() * 1.4;
             yield return (x, y, radius, seconds, random.NextDouble());

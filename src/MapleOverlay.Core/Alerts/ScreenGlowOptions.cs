@@ -26,6 +26,19 @@ public enum ScreenSides
     All = 15,
 }
 
+/// <summary>Where a pattern's particles show, for the patterns that let it be picked (<see cref="ScreenGlowLimits.HasArea"/>).</summary>
+public enum ScreenGlowArea
+{
+    /// <summary>Not picked: where the pattern has always had them (<see cref="ScreenGlowLimits.OwnArea"/>).</summary>
+    Own = 0,
+
+    /// <summary>All over the screen.</summary>
+    WholeScreen = 1,
+
+    /// <summary>Near the edges, the middle clear; what falls or rises does so only along the left and right sides, what blows sideways only along the top and bottom.</summary>
+    Edges = 2,
+}
+
 /// <summary>Something that keeps its own screen glow look; raises a change for each property.</summary>
 public interface IScreenGlowChoice : IGlowColorChoice
 {
@@ -84,6 +97,13 @@ public interface IScreenGlowChoice : IGlowColorChoice
     int Sides
     {
         get => (int)ScreenSides.All;
+        set { }
+    }
+
+    /// <summary>For the particle patterns (<see cref="ScreenGlowLimits.HasArea"/>): where on the screen they are.</summary>
+    ScreenGlowArea Area
+    {
+        get => ScreenGlowArea.Own;
         set { }
     }
 
@@ -158,6 +178,22 @@ public static class ScreenGlowLimits
 
     /// <summary>The patterns drawn along the sides, so the sides can be picked.</summary>
     public static bool HasSides(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Edges or ScreenGlowPattern.SolidFrame;
+
+    /// <summary>The particle patterns that can be all over the screen or only near its edges.</summary>
+    public static bool HasArea(ScreenGlowPattern pattern) => pattern is ScreenGlowPattern.Rain or ScreenGlowPattern.Embers or ScreenGlowPattern.PetalFall
+        or ScreenGlowPattern.Fireworks or ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Fireflies
+        or ScreenGlowPattern.Sandstorm or ScreenGlowPattern.PetalGust or ScreenGlowPattern.RavenFlock or ScreenGlowPattern.DiamondDust;
+
+    /// <summary>Where the particles of <paramref name="pattern"/> are when nothing is picked.</summary>
+    public static ScreenGlowArea OwnArea(ScreenGlowPattern pattern) =>
+        pattern is ScreenGlowPattern.SparkleEdge or ScreenGlowPattern.Fireflies ? ScreenGlowArea.Edges : ScreenGlowArea.WholeScreen;
+
+    /// <summary>Where the particles of <paramref name="pattern"/> are with <paramref name="picked"/> set: whole screen or edges, never "own".</summary>
+    public static ScreenGlowArea AreaOf(ScreenGlowPattern pattern, ScreenGlowArea picked) =>
+        HasArea(pattern) && picked is ScreenGlowArea.WholeScreen or ScreenGlowArea.Edges ? picked : OwnArea(pattern);
+
+    /// <summary>What to save when <paramref name="picked"/> is chosen for <paramref name="pattern"/>: its own place is saved as not picked, so it still matches its preset.</summary>
+    public static ScreenGlowArea AreaFor(ScreenGlowPattern pattern, ScreenGlowArea picked) => picked == OwnArea(pattern) ? ScreenGlowArea.Own : picked;
 
     /// <summary>A saved choice of sides; none at all means all of them.</summary>
     public static int ValidSides(int sides) => (sides & (int)ScreenSides.All) is var picked and not 0 ? picked : (int)ScreenSides.All;
@@ -236,7 +272,7 @@ public static class ScreenGlowLimits
         ArgumentNullException.ThrowIfNull(choice);
         var look = new ScreenGlowLook(
             choice.Pattern, choice.Motion, Hold: false, NoFade: choice.FadeMilliseconds <= 0, FadeMilliseconds: choice.FadeMilliseconds,
-            RampMilliseconds: ScreenGlowMotions.HasRampTime(choice.Motion, choice.Cycles, choice.After) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds, PatternSpeed: choice.PatternSpeed / 100.0, Corners: choice.Corners, SizePercent: SizePercentFor(choice.Pattern, choice.SizePercent), Sides: choice.Sides, Cycles: ScreenGlowMotions.CyclesFor(choice.Motion, choice.Cycles), After: choice.After);
+            RampMilliseconds: ScreenGlowMotions.HasRampTime(choice.Motion, choice.Cycles, choice.After) ? choice.RampMilliseconds : null, Speed: choice.MotionSpeed / 100.0, BarPercent: BarPercentFor(choice.Pattern, choice.BarPercent), Repeat: CanRepeat(choice.Pattern) && choice.Repeat, FadeInMilliseconds: choice.FadeInMilliseconds, PatternSpeed: choice.PatternSpeed / 100.0, Corners: choice.Corners, SizePercent: SizePercentFor(choice.Pattern, choice.SizePercent), Sides: choice.Sides, Area: choice.Area, Cycles: ScreenGlowMotions.CyclesFor(choice.Motion, choice.Cycles), After: choice.After);
         return Combine(look, choice.Milliseconds, TimeSpan.FromMilliseconds(choice.Milliseconds), choice.Second);
     }
 
@@ -262,6 +298,7 @@ public static class ScreenGlowLimits
         to.Corners = from.Corners;
         to.SizePercent = from.SizePercent;
         to.Sides = from.Sides;
+        to.Area = from.Area;
         to.LeadSeconds = from.LeadSeconds;
     }
 
@@ -297,6 +334,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
     private int _corners = (int)ScreenCorners.All;
     private int _sizePercent = ScreenGlowLimits.DefaultSizePercent;
     private int _sides = (int)ScreenSides.All;
+    private ScreenGlowArea _area;
     private bool _enabled;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -420,6 +458,13 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         set => Set(ref _sides, ScreenGlowLimits.ValidSides(value));
     }
 
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowArea>))]
+    public ScreenGlowArea Area
+    {
+        get => _area;
+        set => Set(ref _area, Enum.IsDefined(value) ? value : ScreenGlowArea.Own);
+    }
+
     /// <summary>As a second layer: whether there is one.</summary>
     public bool Enabled
     {
@@ -463,7 +508,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
 
     /// <summary>Every value as one text, to compare two looks.</summary>
     public string Signature() => string.Join(
-        ",", Enabled, PatternSpeed, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, Cycles, After, RampMilliseconds, BarPercent, Repeat, Corners, SizePercent, Sides, _third is { Enabled: true } ? _third.Signature() : "");
+        ",", Enabled, PatternSpeed, LeadSeconds, FadeInMilliseconds, GlowColor, Pattern, Motion, Intensity, Milliseconds, FadeMilliseconds, MotionSpeed, Cycles, After, RampMilliseconds, BarPercent, Repeat, Corners, SizePercent, Sides, Area, _third is { Enabled: true } ? _third.Signature() : "");
 
     public void CopyFrom(IScreenGlowChoice other)
     {
@@ -498,6 +543,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         Corners = other.Corners;
         SizePercent = other.SizePercent;
         Sides = other.Sides;
+        Area = other.Area;
     }
 
     public bool SameAs(IScreenGlowChoice other)
@@ -505,7 +551,7 @@ public sealed class ScreenGlowOptions : IScreenGlowChoice
         ArgumentNullException.ThrowIfNull(other);
         return GlowColor == other.GlowColor && Pattern == other.Pattern && Motion == other.Motion && Intensity == other.Intensity
             && Milliseconds == other.Milliseconds && FadeMilliseconds == other.FadeMilliseconds && FadeInMilliseconds == other.FadeInMilliseconds && PatternSpeed == other.PatternSpeed
-            && MotionSpeed == other.MotionSpeed && Cycles == other.Cycles && After == other.After && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat && Corners == other.Corners && SizePercent == other.SizePercent && Sides == other.Sides;
+            && MotionSpeed == other.MotionSpeed && Cycles == other.Cycles && After == other.After && RampMilliseconds == other.RampMilliseconds && BarPercent == other.BarPercent && Repeat == other.Repeat && Corners == other.Corners && SizePercent == other.SizePercent && Sides == other.Sides && Area == other.Area;
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -557,7 +603,7 @@ public static class ScreenGlowNames
         ScreenGlowPattern.Rain => "Rain",
         ScreenGlowPattern.Embers => "Embers",
         ScreenGlowPattern.Aurora => "Aurora",
-        ScreenGlowPattern.SparkleEdge => "Sparkle edge",
+        ScreenGlowPattern.SparkleEdge => "Sparkle",
         ScreenGlowPattern.Scanline => "Scanline",
         ScreenGlowPattern.PetalFall => "Petal drift",
         ScreenGlowPattern.Fireflies => "Fireflies",

@@ -109,6 +109,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
     private int _borderCorners = (int)ScreenCorners.All;
     private int _borderSizePercent = ScreenGlowLimits.DefaultSizePercent;
     private int _borderSides = (int)ScreenSides.All;
+    private ScreenGlowArea _borderArea;
     private BorderGlowChoice? _borderGlowChoice;
     private bool _tickSound;
     private string? _tickSoundPath;
@@ -424,6 +425,14 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         set => Set(ref _borderSides, ScreenGlowLimits.ValidSides(value));
     }
 
+    /// <summary>Whether a particle pattern is all over the screen or only near its edges.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowArea>))]
+    public ScreenGlowArea BorderArea
+    {
+        get => _borderArea;
+        set => Set(ref _borderArea, Enum.IsDefined(value) ? value : ScreenGlowArea.Own);
+    }
+
     /// <summary>The most the screen glow lasts at each warning.</summary>
     public int BorderMilliseconds
     {
@@ -499,6 +508,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
                     nameof(BorderCorners) => nameof(Corners),
                     nameof(BorderSizePercent) => nameof(SizePercent),
                     nameof(BorderSides) => nameof(Sides),
+                    nameof(BorderArea) => nameof(Area),
                     nameof(BorderFadeInMilliseconds) => nameof(FadeInMilliseconds),
                     nameof(BorderPatternSpeed) => nameof(PatternSpeed),
                     _ => null,
@@ -535,6 +545,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         public int Corners { get => _summon.BorderCorners; set => _summon.BorderCorners = value; }
         public int SizePercent { get => _summon.BorderSizePercent; set => _summon.BorderSizePercent = value; }
         public int Sides { get => _summon.BorderSides; set => _summon.BorderSides = value; }
+        public ScreenGlowArea Area { get => _summon.BorderArea; set => _summon.BorderArea = value; }
 
         public ScreenGlowOptions? Second => _summon.BorderSecond;
 
@@ -920,6 +931,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         BorderCorners = from.BorderCorners;
         BorderSizePercent = from.BorderSizePercent;
         BorderSides = from.BorderSides;
+        BorderArea = from.BorderArea;
         BorderSecond.CopyFrom(from.BorderSecond);
         BorderFadeInMilliseconds = from.BorderFadeInMilliseconds;
         BorderPatternSpeed = from.BorderPatternSpeed;
@@ -967,6 +979,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         BorderCorners = BorderCorners,
         BorderSizePercent = BorderSizePercent,
         BorderSides = BorderSides,
+        BorderArea = BorderArea,
         BorderSecond = BorderSecond.Clone(),
         BorderFadeInMilliseconds = BorderFadeInMilliseconds,
         BorderPatternSpeed = BorderPatternSpeed,

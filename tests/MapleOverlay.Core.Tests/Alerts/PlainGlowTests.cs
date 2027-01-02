@@ -21,6 +21,23 @@ public class PlainGlowTests
     }
 
     [Fact]
+    public void Where_the_particles_are_is_unset_by_default_saved_and_part_of_the_look()
+    {
+        var old = JsonSerializer.Deserialize<ScreenGlowOptions>("""{"Pattern":"Rain"}""")!;
+        Assert.Equal(ScreenGlowArea.Own, old.Area);
+        Assert.Equal(ScreenGlowArea.WholeScreen, ScreenGlowLimits.AreaOf(ScreenGlowPattern.Rain, old.Area));
+        Assert.Equal(ScreenGlowArea.Edges, ScreenGlowLimits.AreaOf(ScreenGlowPattern.Fireflies, old.Area));
+        Assert.Equal(ScreenGlowArea.Own, ScreenGlowLimits.AreaFor(ScreenGlowPattern.Rain, ScreenGlowArea.WholeScreen));
+
+        var picked = new ScreenGlowOptions { Pattern = ScreenGlowPattern.Rain, Area = ScreenGlowArea.Edges };
+        var loaded = JsonSerializer.Deserialize<ScreenGlowOptions>(JsonSerializer.Serialize(picked))!;
+        Assert.Equal(ScreenGlowArea.Edges, loaded.Area);
+        Assert.True(loaded.SameAs(picked));
+        Assert.False(old.SameAs(picked));
+        Assert.Equal(ScreenGlowArea.Edges, ScreenGlowLimits.LookOf(loaded).Area);
+    }
+
+    [Fact]
     public void A_look_carries_the_size_only_where_the_pattern_has_one()
     {
         var glow = new ScreenGlowOptions { Pattern = ScreenGlowPattern.SolidFrame, SizePercent = 150, Sides = (int)ScreenSides.Top };
