@@ -13,12 +13,12 @@ namespace MapleOverlay.App.Alerts;
 // Screen glows of things that fall or rise, as Windows moves them.
 internal static partial class ScreenBorder
 {
-    private static void ComposedRain(CompositionParts parts, AlertColor color)
+    private static void ComposedRain(CompositionParts parts, AlertColor color, bool edges)
     {
         var fill = new LinearGradientBrush(Color.FromArgb(0, color.R, color.G, color.B), Color.FromRgb(color.R, color.G, color.B), new Point(0, 0), new Point(0, 1));
         // One picture, stretched to each streak's length: a smooth run of one colour.
         var picture = parts.Picture(2, parts.Height * 0.16, x => x.DrawRectangle(fill, null, new Rect(0, 0, 2, Math.Ceiling(parts.Height * 0.16))));
-        foreach (var (left, length, seconds, offset) in RainStreaks(parts.Width, parts.Height))
+        foreach (var (left, length, seconds, offset) in RainStreaks(parts.Width, parts.Height, edges))
         {
             var streak = parts.Add(picture, left, -length, height: length);
             streak.Opacity = 0.6f;
@@ -26,14 +26,14 @@ internal static partial class ScreenBorder
         }
     }
 
-    private static void ComposedEmbers(CompositionParts parts, AlertColor color)
+    private static void ComposedEmbers(CompositionParts parts, AlertColor color, bool edges)
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var spark = new SolidColorBrush(GlowVisuals.Lighten(c, 0.5));
         const int room = 10; // round a spark, for its blur
         // A picture for each half pixel of size, shown pixel for pixel: a stretched one would stretch the blur too.
         var pictures = new Dictionary<double, PartPicture>();
-        foreach (var (size, seconds, left, offset) in EmberSparks(parts.Width))
+        foreach (var (size, seconds, left, offset) in EmberSparks(parts.Width, edges))
         {
             var drawn = Math.Round(size * 2) / 2;
             if (!pictures.TryGetValue(drawn, out var picture))
@@ -56,13 +56,13 @@ internal static partial class ScreenBorder
         }
     }
 
-    private static void ComposedPetals(CompositionParts parts, AlertColor color)
+    private static void ComposedPetals(CompositionParts parts, AlertColor color, bool edges)
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
         var (smallest, range) = (parts.Height * 0.012, parts.Height * 0.014);
         // Four pictures, each shrunk to the petals a little smaller than it: its outline stays as thick as theirs for their size.
         var pictures = new PartPicture?[4];
-        foreach (var (x, lean, size, seconds, offset) in DriftingPetals(parts.Width, parts.Height))
+        foreach (var (x, lean, size, seconds, offset) in DriftingPetals(parts.Width, parts.Height, edges))
         {
             var bucket = Math.Min((int)((size - smallest) / range * pictures.Length), pictures.Length - 1);
             var drawn = smallest + range * (bucket + 1) / pictures.Length;

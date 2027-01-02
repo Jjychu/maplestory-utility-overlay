@@ -176,6 +176,52 @@ public class SecondGlowTests
     }
 
     [Fact]
+    public void The_particles_place_is_picked_for_the_patterns_that_have_one()
+    {
+        StaThread.Run(() =>
+        {
+            var glow = new Glow { Pattern = ScreenGlowPattern.Rain };
+            var view = new ScreenGlowOptionsView(glow, new Recent());
+
+            Assert.Equal((true, ScreenGlowArea.WholeScreen), (view.OffersArea, view.AreaShown));
+            view.PickArea(ScreenGlowArea.Edges);
+            Assert.Equal((ScreenGlowArea.Edges, ScreenGlowArea.Edges), (glow.Area, view.AreaShown));
+            Picture(view, "particles-edges.png");
+            view.PickArea(ScreenGlowArea.WholeScreen);
+            Assert.Equal((ScreenGlowArea.Own, ScreenGlowArea.WholeScreen), (glow.Area, view.AreaShown));
+            Picture(view, "particles-whole.png");
+
+            glow.Pattern = ScreenGlowPattern.Fireflies;
+            view.Pick(0);
+            Assert.Equal(ScreenGlowArea.Edges, view.AreaShown); // where they have always been
+            glow.Pattern = ScreenGlowPattern.Aurora;
+            view.Pick(0);
+            Assert.False(view.OffersArea);
+        });
+    }
+
+    private static void Picture(ScreenGlowOptionsView view, string name)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+        var host = new Grid { Children = { view } };
+        host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
+        host.SetResourceReference(Panel.BackgroundProperty, "Theme.Bg");
+        host.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Theme.Text");
+        host.Measure(new Size(640, 900));
+        host.Arrange(new Rect(0, 0, 640, host.DesiredSize.Height));
+        host.UpdateLayout();
+        var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(1280, (int)(host.ActualHeight * 2), 192, 192, System.Windows.Media.PixelFormats.Pbgra32);
+        picture.Render(host);
+        host.Children.Clear();
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
+        using var file = System.IO.File.Create(System.IO.Path.Combine(folder, name));
+        encoder.Save(file);
+    }
+
+    [Fact]
     public void Dropping_the_first_layer_moves_another_into_its_place()
     {
         StaThread.Run(() =>
@@ -269,6 +315,8 @@ public class SecondGlowTests
         public bool Repeat { get => _first.Repeat; set => _first.Repeat = value; }
 
         public int Corners { get => _first.Corners; set => _first.Corners = value; }
+
+        public ScreenGlowArea Area { get => _first.Area; set => _first.Area = value; }
     }
 
     private sealed class Recent : IRecentColors

@@ -44,7 +44,7 @@ internal static partial class Sketches
         _ => null,
     };
 
-    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, double speed = 1, int shownCorners = (int)ScreenCorners.All)
+    public static SketchElement Screen(AlertColor color, ScreenGlowPattern pattern, bool repeat = false, double speed = 1, int shownCorners = (int)ScreenCorners.All, bool edges = false)
     {
         var c = new Paint(color.R, color.G, color.B);
         var settle = SettleSeconds(pattern);
@@ -54,8 +54,8 @@ internal static partial class Sketches
             ScreenGlowPattern.Constellation => (x, h, t) => ConstellationScreen(x, h, t / 0.9, c),
             ScreenGlowPattern.ConstellationDrift => (x, h, t) => DriftScreen(x, h, t, c),
             ScreenGlowPattern.Bloom => (x, h, t) => BloomScreen(x, h, t, c, shownCorners),
-            ScreenGlowPattern.Sandstorm => SandScreen(c),
-            ScreenGlowPattern.PetalGust => (x, h, t) => PetalGustScreen(x, h, t, c),
+            ScreenGlowPattern.Sandstorm => SandScreen(c, edges),
+            ScreenGlowPattern.PetalGust => (x, h, t) => PetalGustScreen(x, h, t, c, edges),
             ScreenGlowPattern.Mist => MistScreen(c),
             ScreenGlowPattern.BladeFlurry => (x, h, t) => FlurryScreen(x, h, t, c),
             ScreenGlowPattern.SpeedLines => (x, h, t) => SpeedScreen(x, h, t, c),
@@ -65,8 +65,8 @@ internal static partial class Sketches
             ScreenGlowPattern.GildedDeco => (x, h, t) => DecoScreen(x, h, Clamp(t / 0.9), c),
             ScreenGlowPattern.ChaosClaws => (x, h, t) => ChaosScreen(x, h, t, c),
             ScreenGlowPattern.ChaosBurst => (x, h, t) => BurstScreen(x, h, t, c),
-            ScreenGlowPattern.DiamondDust => (x, h, t) => DustScreen(x, h, t, c),
-            ScreenGlowPattern.RavenFlock => (x, h, t) => RavenScreen(x, h, t, c),
+            ScreenGlowPattern.DiamondDust => (x, h, t) => DustScreen(x, h, t, c, edges),
+            ScreenGlowPattern.RavenFlock => (x, h, t) => RavenScreen(x, h, t, c, edges),
             ScreenGlowPattern.TalismanBurst => TalismanScreen(c, burn: false),
             ScreenGlowPattern.TalismanBurn => TalismanScreen(c, burn: true),
             ScreenGlowPattern.CollapsingStar => (x, h, t) => StarScreen(x, h, t, c),
@@ -513,7 +513,10 @@ internal static partial class Sketches
         }
     }
 
-    private static Action<DrawingContext, double, double> SandScreen(Paint c)
+    /// <summary>How strong something that blows sideways is at height <paramref name="b"/> with "Edges": only along the top and the bottom.</summary>
+    private static double Band(double b, double h) => 1 - Soft(40, 170, Math.Min(b, h - b));
+
+    private static Action<DrawingContext, double, double> SandScreen(Paint c, bool edges)
     {
         var veil = new Veil(c);
         return (x, h, t) =>
@@ -522,15 +525,20 @@ internal static partial class Sketches
             veil.Draw(x, h, (a, b) =>
             {
                 var n = Noise(a / 330 - t * 1.5, b / 62 + Noise(a / 260 - t, 3) * 1.6) * 0.7 + Noise(a / 120 - t * 3.2, b / 26) * 0.3;
-                return (Soft(0.42, 0.85, n) * 0.3 * gust * Clear(a, b, h, 0.4), 0.3);
+                return (Soft(0.42, 0.85, n) * 0.3 * gust * (edges ? Band(b, h) : Clear(a, b, h, 0.4)), 0.3);
             });
             for (var i = 0; i < Streaks.Length; i++)
             {
                 var (start, _, z, light) = Streaks[i];
                 var px = Wrap(start + t * Streaks[i].Speed, StreakTrack) - 40;
                 var py = StreakHeight(i, px, h);
+                var strength = edges ? (0.22 + z * 0.5) * Band(py, h) : StreakStrength(i, px, py, h);
+                if (strength < 0.01)
+                {
+                    continue;
+                }
                 x.DrawLine(
-                    Line(c[StreakStrength(i, px, py, h), 0.15 + light * 0.6], 0.8 + z * 1.3, PenLineCap.Round),
+                    Line(c[strength, 0.15 + light * 0.6], 0.8 + z * 1.3, PenLineCap.Round),
                     new Point(px, py), new Point(px - 6 - z * 20, py - 0.4 - z * 1.3));
             }
         };
@@ -555,7 +563,7 @@ internal static partial class Sketches
 
     // ----- petal gust -----
 
-    private static void PetalGustScreen(DrawingContext x, double h, double t, Paint c)
+    private static void PetalGustScreen(DrawingContext x, double h, double t, Paint c, bool edges)
     {
         var petal = Shape(g =>
         {
@@ -566,12 +574,19 @@ internal static partial class Sketches
             g.BezierTo(new Point(0.75, -0.75), new Point(0.95, 0.4), new Point(0, 1), isStroked: false, isSmoothJoin: true);
         });
         var r = Rng(14);
-        for (var i = 0; i < 64; i++)
+        for (var i = 0; i < (edges ? 44 : 64); i++)
         {
             double z = r(), v = 60 + z * 90;
             var px = Wrap(r() * ScreenWidth * 1.2 + t * v * 1.25, ScreenWidth + 60) - 30;
-            var py = Wrap(r() * h + t * v * 0.55 + Math.Sin(t * 1.4 + i * 2) * 22, h + 40) - 20;
-            double size = 6 + z * 10, spin = t * (0.6 + z) + i, flip = t * (1.3 + z) + i, alpha = (0.55 + z * 0.4) * Clear(px, py, h, 0.38);
+            var down = r();
+            var py = Wrap(down * h + t * v * 0.55 + Math.Sin(t * 1.4 + i * 2) * 22, h + 40) - 20;
+            if (edges)
+            {
+                // Level, along the top and the bottom in turn.
+                var deep = 12 + Math.Pow(down, 1.3) * 120 + Math.Sin(t * 1.4 + i * 2) * 10;
+                py = i % 2 == 0 ? deep : h - deep;
+            }
+            double size = 6 + z * 10, spin = t * (0.6 + z) + i, flip = t * (1.3 + z) + i, alpha = (0.55 + z * 0.4) * (edges ? Band(py, h) : Clear(px, py, h, 0.38));
             var light = (i % 3) switch { 0 => 0.05, 1 => 0.3, _ => 0.55 };
             x.PushTransform(new TranslateTransform(px, py));
             x.PushTransform(new RotateTransform(spin * 360 / Tau));

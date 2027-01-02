@@ -372,7 +372,7 @@ internal sealed partial class FlashService : IFlashService
     private void ShowBorder(PixelRect bounds, AlertColor color, double intensity, TimeSpan length, ScreenGlowLook look)
     {
         // Its own fade is how fast it goes if the skill is used.
-        var window = Composed(bounds, color, look) ?? Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat, look.PatternSpeed, look.Corners, look.SizePercent, look.Sides), look.FadeMilliseconds);
+        var window = Composed(bounds, color, look) ?? Open(bounds, ScreenBorder.IsStill(look.Pattern), _ => ScreenBorder.Build(color, look.Pattern, look.BarPercent, look.Repeat, look.PatternSpeed, look.Corners, look.SizePercent, look.Sides, look.Area), look.FadeMilliseconds);
         _borders.Add(window);
         Track(window, b => b);
         var animation = ScreenBorder.Animation(Math.Clamp(intensity, 0.1, 1), ResolveLength(length, settings.Get<AlertSettings>()), look);
@@ -402,7 +402,7 @@ internal sealed partial class FlashService : IFlashService
     internal static CompositionGlowWindow? Composed(
         PixelRect bounds, AlertColor color, ScreenGlowLook look, Func<CompositionStage, PixelRect, CompositionLook>? make = null)
     {
-        if (!UseComposition || (make ?? ScreenBorder.Composed(color, look.Pattern, look.Repeat, look.PatternSpeed, look.Corners, look.BarPercent)) is not { } build)
+        if (!UseComposition || (make ?? ScreenBorder.Composed(color, look.Pattern, look.Repeat, look.PatternSpeed, look.Corners, look.BarPercent, look.Area)) is not { } build)
         {
             return null;
         }

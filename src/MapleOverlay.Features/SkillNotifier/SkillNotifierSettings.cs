@@ -98,6 +98,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     private int _borderCorners = (int)ScreenCorners.All;
     private int _borderSizePercent = ScreenGlowLimits.DefaultSizePercent;
     private int _borderSides = (int)ScreenSides.All;
+    private ScreenGlowArea _borderArea;
     private int _borderMotionSpeed = DefaultBorderMotionSpeed;
     private int _borderCycles;
     private ScreenGlowAfter _borderAfter;
@@ -663,6 +664,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             BorderSecond.Corners = early.BorderCorners;
             BorderSecond.SizePercent = early.BorderSizePercent;
             BorderSecond.Sides = early.BorderSides;
+            BorderSecond.Area = early.BorderArea;
             BorderSecond.LeadSeconds = BorderLeadSeconds;
             BorderSecond.Enabled = true;
             BorderLeadSeconds = 0;
@@ -746,6 +748,14 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
     {
         get => _borderSides;
         set => Set(ref _borderSides, ScreenGlowLimits.ValidSides(value));
+    }
+
+    /// <summary>Whether a particle pattern is all over the screen or only near its edges.</summary>
+    [JsonConverter(typeof(LenientEnumConverter<ScreenGlowArea>))]
+    public ScreenGlowArea BorderArea
+    {
+        get => _borderArea;
+        set => Set(ref _borderArea, Enum.IsDefined(value) ? value : ScreenGlowArea.Own);
     }
 
     /// <summary>How fast the repeating motions (pulse, heartbeat, swell and snap, wander) go, in percent of normal.</summary>
@@ -868,6 +878,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                     nameof(BorderCorners) => nameof(Corners),
                     nameof(BorderSizePercent) => nameof(SizePercent),
                     nameof(BorderSides) => nameof(Sides),
+                    nameof(BorderArea) => nameof(Area),
                     nameof(BorderFadeInMilliseconds) => nameof(FadeInMilliseconds),
                     nameof(BorderPatternSpeed) => nameof(PatternSpeed),
                     nameof(BorderLeadSeconds) => nameof(LeadSeconds),
@@ -906,6 +917,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         public int Corners { get => _skill.BorderCorners; set => _skill.BorderCorners = value; }
         public int SizePercent { get => _skill.BorderSizePercent; set => _skill.BorderSizePercent = value; }
         public int Sides { get => _skill.BorderSides; set => _skill.BorderSides = value; }
+        public ScreenGlowArea Area { get => _skill.BorderArea; set => _skill.BorderArea = value; }
 
         public ScreenGlowOptions? Second => _skill.BorderSecond;
 
@@ -1015,6 +1027,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         BorderCorners = from.BorderCorners;
         BorderSizePercent = from.BorderSizePercent;
         BorderSides = from.BorderSides;
+        BorderArea = from.BorderArea;
         BorderSecond.CopyFrom(from.BorderSecond);
         BorderMotionSpeed = from.BorderMotionSpeed;
         BorderCycles = from.BorderCycles;
@@ -1044,7 +1057,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
             GlowStopFadeMilliseconds, GlowSpeedPercent, GlowOnSkipOnly, ResetsMidCooldown, GlowLeadSeconds, GlowWithEarly,
             _earlyLook?.TabSignature("Glow")),
         _ => string.Join("|", BorderOnSkipOnly, ResetsMidCooldown, BorderColor, BorderIntensity, BorderMilliseconds, BorderPattern,
-            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderCycles, BorderAfter, BorderBarPercent, BorderRepeat, BorderCorners, BorderSizePercent, BorderSides, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderPatternSpeed, BorderInBurst, BorderInMiniBurst,
+            BorderMotion, BorderFadeMilliseconds, BorderRampMilliseconds, BorderMotionSpeed, BorderCycles, BorderAfter, BorderBarPercent, BorderRepeat, BorderCorners, BorderSizePercent, BorderSides, BorderArea, BorderSecond.Signature(), BorderFadeInMilliseconds, BorderPatternSpeed, BorderInBurst, BorderInMiniBurst,
             BorderLeadSeconds),
     };
 
@@ -1108,6 +1121,7 @@ public sealed class WatchedSkill : ISoundChoice, IGlowColorChoice, IGlowPreviewC
                 BorderCorners = from.BorderCorners;
                 BorderSizePercent = from.BorderSizePercent;
                 BorderSides = from.BorderSides;
+                BorderArea = from.BorderArea;
                 BorderSecond.CopyFrom(from.BorderSecond);
                 BorderMotionSpeed = from.BorderMotionSpeed;
                 BorderCycles = from.BorderCycles;

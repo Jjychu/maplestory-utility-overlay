@@ -12,14 +12,14 @@ namespace MapleOverlay.App.Alerts;
 // Screen glows of small lights, as Windows moves them.
 internal static partial class ScreenBorder
 {
-    private static void ComposedSparkles(CompositionParts parts, AlertColor color)
+    private static void ComposedSparkles(CompositionParts parts, AlertColor color, bool edges)
     {
         const int room = 10; // for the blur
         var c = Color.FromRgb(color.R, color.G, color.B);
         var fill = new SolidColorBrush(GlowVisuals.Lighten(c, 0.6));
         // A picture for each whole radius, stretched a little to the star's own.
         var pictures = new Dictionary<int, PartPicture>();
-        foreach (var (x, y, radius, seconds, offset) in SparkleStars(parts.Width, parts.Height))
+        foreach (var (x, y, radius, seconds, offset) in SparkleStars(parts.Width, parts.Height, edges))
         {
             var drawn = (int)Math.Round(radius);
             if (!pictures.TryGetValue(drawn, out var picture))
@@ -36,13 +36,13 @@ internal static partial class ScreenBorder
         }
     }
 
-    private static void ComposedFireflies(CompositionParts parts, AlertColor color)
+    private static void ComposedFireflies(CompositionParts parts, AlertColor color, bool edges)
     {
         var height = parts.Height;
         // One picture, as large as the largest, made smaller for the others: it is soft all over.
         var largest = Math.Ceiling(height * 0.038);
         var picture = parts.Picture(largest, largest, GlowVisuals.SoftDot(Color.FromRgb(color.R, color.G, color.B), largest));
-        foreach (var (x, y, size, a, b, seconds) in FireflyDots(parts.Width, height))
+        foreach (var (x, y, size, a, b, seconds) in FireflyDots(parts.Width, height, edges))
         {
             var dot = parts.Add(picture, x - size / 2, y - size / 2, size, size);
             parts.Loop(dot, "Offset", seconds, 0, p => new Vector3(
@@ -57,13 +57,12 @@ internal static partial class ScreenBorder
     /// Each burst is one picture of all its rays that grows, sinks and fades: 8 parts to move instead of 128. The tips are where WPF's are all the way.
     /// The rays' thickness and inner ends are only right at <c>drawnAt</c>: thinner before (most in the first tenth of a second), a little thicker after.
     /// </summary>
-    private static void ComposedFireworks(CompositionParts parts, AlertColor color)
+    private static void ComposedFireworks(CompositionParts parts, AlertColor color, bool edges)
     {
         const double drawnAt = 0.4; // of a burst's life, while it is still bright
         var (width, height) = (parts.Width, parts.Height);
         var c = Color.FromRgb(color.R, color.G, color.B);
-        // As in Fireworks.
-        Point[] centres = [new(0.14, 0.22), new(0.7, 0.68), new(0.86, 0.2), new(0.3, 0.72), new(0.55, 0.18), new(0.1, 0.6), new(0.9, 0.55), new(0.4, 0.4)];
+        var centres = FireworkCentres(edges);
         var fill = new LinearGradientBrush(
         [
             new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0), new GradientStop(c, 0.55), new GradientStop(GlowVisuals.Lighten(c, 0.8), 1),

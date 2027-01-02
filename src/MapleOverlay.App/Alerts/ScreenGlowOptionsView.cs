@@ -56,6 +56,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     private readonly FrameworkElement _sizeRow;
     private readonly CheckBox[] _sides = [Side(Dock.Top), Side(Dock.Right), Side(Dock.Bottom), Side(Dock.Left)];
     private readonly FrameworkElement _sideRow;
+    private readonly CheckBox[] _areas = [Area(ScreenGlowArea.WholeScreen), Area(ScreenGlowArea.Edges)];
+    private readonly FrameworkElement _areaRow;
     private readonly NumberBox _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 0.1);
     private readonly NumberBox _stays = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 100);
     private readonly NumberBox _fadeIn = Slide(0, ScreenGlowLimits.MaxFadeInMilliseconds, 100);
@@ -258,6 +260,13 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
             sides.Children.Add(_sides[i]);
         }
         _sideRow = Field("Sides", sides);
+        var areas = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var box in _areas)
+        {
+            box.Click += (_, _) => PickArea((ScreenGlowArea)box.Tag);
+            areas.Children.Add(box);
+        }
+        _areaRow = Field("Particles", areas);
         _sizeRow = Field("Size", _size);
         _paceRow = Field("Speed", _pace);
         _speedRow = Field("Cycle Speed", _speed);
@@ -297,6 +306,27 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         ApplyMoved();
     }
 
+    internal bool OffersArea => _areaRow.Visibility == Visibility.Visible;
+
+    /// <summary>Which of the two places is lit: null where those edited together differ.</summary>
+    internal ScreenGlowArea? AreaShown => _areas.FirstOrDefault(b => b.IsChecked == true)?.Tag as ScreenGlowArea?;
+
+    /// <summary>Puts the open layer's particles there. A click on the one already lit changes nothing.</summary>
+    internal void PickArea(ScreenGlowArea area)
+    {
+        if (Layer is { } layer)
+        {
+            Edit(layer, l =>
+            {
+                if (ScreenGlowLimits.HasArea(l.Pattern))
+                {
+                    l.Area = ScreenGlowLimits.AreaFor(l.Pattern, area);
+                }
+            });
+            Refresh(); // one of the two stays ticked
+        }
+    }
+
     internal void PickAfter(ScreenGlowAfter after) => _after.SelectedIndex = (int)after;
 
     /// <summary>The layer the open tab edits, or null when that tab has none.</summary>
@@ -313,6 +343,14 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
 
     private static bool? Same(IScreenGlowChoice layer, Func<IScreenGlowChoice, bool> has) =>
         layer is not SharedScreenGlow shared || shared.Layers.All(has) ? has(layer) : shared.Layers.Any(has) ? null : false;
+
+    // Only those that have the choice count: one without it would leave the others looking mixed.
+    private static bool? SameArea(IScreenGlowChoice layer, ScreenGlowArea area)
+    {
+        var all = (layer is SharedScreenGlow shared ? shared.Layers : [layer])
+            .Where(l => ScreenGlowLimits.HasArea(l.Pattern)).Select(l => ScreenGlowLimits.AreaOf(l.Pattern, l.Area) == area).Distinct().ToList();
+        return all.Count > 1 ? null : all.Count == 1 && all[0];
+    }
 
     private static void Edit(IScreenGlowChoice layer, Action<IScreenGlowChoice> change)
     {
@@ -583,6 +621,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         {
             _sides[i].IsChecked = Same(layer, l => (l.Sides & (1 << i)) != 0);
         }
+        foreach (var box in _areas)
+        {
+            box.IsChecked = SameArea(layer, (ScreenGlowArea)box.Tag);
+        }
         Show(_lead, layer.LeadSeconds, MixedValue.Is(layer, nameof(layer.LeadSeconds)));
         Show(_stays, layer.Milliseconds, MixedValue.Is(layer, nameof(layer.Milliseconds)));
         Show(_fadeIn, layer.FadeInMilliseconds, MixedValue.Is(layer, nameof(layer.FadeInMilliseconds)));
@@ -600,6 +642,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         _rampRow.Visibility = Any(layer, l => ScreenGlowMotions.HasRampTime(l.Motion, l.Cycles, l.After)) ? Visibility.Visible : Visibility.Collapsed;
         _cornerRow.Visibility = Any(layer, l => ScreenGlowLimits.HasCorners(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _sideRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSides(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
+        _areaRow.Visibility = Any(layer, l => ScreenGlowLimits.HasArea(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _sizeRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSize(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _barBox.Visibility = Any(layer, l => l.Pattern == ScreenGlowPattern.CinemaBars) ? Visibility.Visible : Visibility.Collapsed;
         _repeat.Visibility = Any(layer, l => ScreenGlowLimits.CanRepeat(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
@@ -692,6 +735,36 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         return box;
     }
 
+    /// <summary>A chip for where the particles are: a small picture of the screen with dots all over it, or only round its edge.</summary>
+    private static CheckBox Area(ScreenGlowArea area)
+    {
+        var whole = area == ScreenGlowArea.WholeScreen;
+        // Inside the line round the picture there are 18 by 12 to fill.
+        (double X, double Y)[] dots = whole
+            ? [(2, 1), (8, 1), (14, 1), (5, 5), (11, 5), (2, 9), (8, 9), (14, 9)]
+            : [(2, 1), (6, 1), (10, 1), (14, 1), (2, 5), (14, 5), (2, 9), (6, 9), (10, 9), (14, 9)];
+        var inside = new Canvas();
+        var screen = new Border { Width = 20, Height = 14, BorderThickness = new Thickness(1), Child = inside };
+        var box = Corner("", whole ? "Whole Screen" : "Edges");
+        screen.SetBinding(Border.BorderBrushProperty, Foreground());
+        foreach (var (x, y) in dots)
+        {
+            var dot = new System.Windows.Shapes.Rectangle { Width = 2, Height = 2 };
+            dot.SetBinding(System.Windows.Shapes.Shape.FillProperty, Foreground());
+            Canvas.SetLeft(dot, x);
+            Canvas.SetTop(dot, y);
+            inside.Children.Add(dot);
+        }
+        (box.Content, box.Tag) = (screen, area);
+        box.ToolTip = whole ? "Whole screen" : "Edges only: what falls or rises keeps to the left and right sides, what blows sideways to the top and bottom";
+        return box;
+
+        static System.Windows.Data.Binding Foreground() => new(nameof(Control.Foreground))
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(CheckBox), 1),
+        };
+    }
+
     private static CheckBox Use(string name)
     {
         var box = new OnOffBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
@@ -712,7 +785,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         foreach (var row in new[]
                  {
                      Field("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _repeat } }), _barBox,
-                     _sizeRow, _sideRow, _cornerRow, new SettingRow { Control = _colourHost }, _paceRow, _intensity,
+                     _sizeRow, _sideRow, _cornerRow, _areaRow, new SettingRow { Control = _colourHost }, _paceRow, _intensity,
                  })
         {
             _appearance.Children.Add(row);
