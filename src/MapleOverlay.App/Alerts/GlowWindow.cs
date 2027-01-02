@@ -48,14 +48,10 @@ internal sealed class LiveGlowWindow : AlertWindow, IGlowWindow
 /// </summary>
 internal sealed class StillGlowWindow : NativeWindow, IGlowWindow
 {
-    /// <summary>
-    /// WPF runs its animations only while the thread has a WPF window, shown or not, and this one isn't. The overlay's
-    /// usually is there, but a glow that never faded would never go: so one that is never shown, for as long as the glow.
-    /// </summary>
     private readonly HwndSource _keepsAnimationsRunning;
 
     private readonly Func<double, FrameworkElement> _build;
-    private readonly Strength _strength;
+    private readonly GlowStrength _strength;
     private PixelRect _bounds;
     private byte _alpha;
 
@@ -64,11 +60,8 @@ internal sealed class StillGlowWindow : NativeWindow, IGlowWindow
     public StillGlowWindow(PixelRect bounds, Func<double, FrameworkElement> build)
     {
         _build = build;
-        _strength = new Strength(SetStrength);
-        _keepsAnimationsRunning = new HwndSource(new HwndSourceParameters("MapleOverlay glow timing", 1, 1)
-        {
-            WindowStyle = WS_POPUP, ExtendedWindowStyle = NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE,
-        });
+        _strength = new GlowStrength(SetStrength);
+        _keepsAnimationsRunning = GlowStrength.KeepAnimationsRunning();
         try
         {
             CreateHandle(new CreateParams
@@ -115,7 +108,7 @@ internal sealed class StillGlowWindow : NativeWindow, IGlowWindow
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
     }
 
-    public void Fade(DoubleAnimationBase strength) => _strength.BeginAnimation(Strength.ValueProperty, strength);
+    public void Fade(DoubleAnimationBase strength) => _strength.BeginAnimation(GlowStrength.ValueProperty, strength);
 
     public void Close()
     {
@@ -123,7 +116,7 @@ internal sealed class StillGlowWindow : NativeWindow, IGlowWindow
         {
             return;
         }
-        _strength.BeginAnimation(Strength.ValueProperty, null); // its clock would otherwise keep running
+        _strength.BeginAnimation(GlowStrength.ValueProperty, null); // its clock would otherwise keep running
         DestroyHandle();
         _keepsAnimationsRunning.Dispose();
         Closed?.Invoke(this, EventArgs.Empty);
@@ -202,17 +195,6 @@ internal sealed class StillGlowWindow : NativeWindow, IGlowWindow
         }
     }
 
-    /// <summary>Lets a WPF animation, with its timing and its hand-over to the next one, drive a plain window.</summary>
-    private sealed class Strength(Action<double> changed) : UIElement
-    {
-        public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
-            nameof(Value), typeof(double), typeof(Strength), new PropertyMetadata(0.0, (o, e) => ((Strength)o)._changed((double)e.NewValue)));
-
-        private readonly Action<double> _changed = changed;
-
-        public double Value => (double)GetValue(ValueProperty);
-    }
-
     private const int WS_POPUP = unchecked((int)0x80000000);
     private const uint SWP_SHOWWINDOW = 0x0040;
     private const uint ULW_ALPHA = 2;
@@ -268,4 +250,24 @@ internal sealed class StillGlowWindow : NativeWindow, IGlowWindow
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DeleteDC(IntPtr device);
+}
+
+/// <summary>Lets a WPF animation, with its timing and its hand-over to the next one, drive a plain window.</summary>
+internal sealed class GlowStrength(Action<double> changed) : UIElement
+{
+    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
+        nameof(Value), typeof(double), typeof(GlowStrength), new PropertyMetadata(0.0, (o, e) => ((GlowStrength)o)._changed((double)e.NewValue)));
+
+    private readonly Action<double> _changed = changed;
+
+    public double Value => (double)GetValue(ValueProperty);
+
+    /// <summary>
+    /// WPF runs its animations only while the thread has a WPF window, shown or not, and a plain one isn't. The overlay's
+    /// usually is there, but a glow that never faded would never go: so one that is never shown, for as long as the glow.
+    /// </summary>
+    public static HwndSource KeepAnimationsRunning() => new(new HwndSourceParameters("MapleOverlay glow timing", 1, 1)
+    {
+        WindowStyle = unchecked((int)0x80000000), ExtendedWindowStyle = NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE, // a popup
+    });
 }

@@ -1,0 +1,276 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using MapleOverlay.App.Alerts;
+using MapleOverlay.App.Overlay;
+using MapleOverlay.Core.Alerts;
+using Xunit.Abstractions;
+
+namespace MapleOverlay.App.Tests.Alerts;
+
+/// <summary>The glows that Windows moves. The windows are placed far off screen, except for the opt-in pictures.</summary>
+public class CompositionGlowWindowTests(ITestOutputHelper output)
+{
+    private static readonly PixelRect OffScreen = new(-30000, -30000, 640, 360);
+    private static readonly AlertColor Color = new(0xFF, 0xF3, 0xB0);
+    private static readonly ScreenGlowLook Look = new(ScreenGlowPattern.CornerBlooms, FadeMilliseconds: 500);
+
+    private static CompositionGlowWindow Open(PixelRect bounds, ScreenGlowPattern pattern = ScreenGlowPattern.CornerBlooms, bool repeat = false) =>
+        new(bounds, ScreenBorder.Composed(Color, pattern, repeat, 1, (int)ScreenCorners.All)!);
+
+    [Theory]
+    [InlineData(ScreenGlowPattern.CornerBlooms, false)]
+    [InlineData(ScreenGlowPattern.CornerBlooms, true)]
+    [InlineData(ScreenGlowPattern.Sandstorm, false)]
+    public void The_window_is_click_through_on_top_and_never_activated(ScreenGlowPattern pattern, bool repeat) => StaThread.Run(() =>
+    {
+        var window = Open(OffScreen, pattern, repeat);
+        var style = NativeMethods.GetExtendedStyle(window.Handle);
+        foreach (var bit in new[]
+        {
+            NativeMethods.WS_EX_LAYERED, NativeMethods.WS_EX_TRANSPARENT, NativeMethods.WS_EX_NOACTIVATE,
+            NativeMethods.WS_EX_TOOLWINDOW, NativeMethods.WS_EX_TOPMOST,
+        })
+        {
+            Assert.NotEqual(0, style & bit);
+        }
+        Assert.Equal(0, style & NativeMethods.WS_EX_APPWINDOW);
+        Assert.NotEqual(window.Handle, NativeMethods.GetForegroundWindow());
+        Assert.True(window.IsVisible);
+        window.Close();
+        Assert.False(window.HoldsLook);
+    });
+
+    [Fact]
+    public void A_streak_of_sand_goes_once_across_and_ends_where_it_began()
+    {
+        for (var start = 0.0; start < 1700; start += 0.37)
+        {
+            var steps = Sketches.StreakSteps(start, 1630).ToList();
+            Assert.Equal((0.0, 1.0), (steps[0].At, steps[^1].At));
+            Assert.All(steps.Zip(steps.Skip(1)), s => Assert.True(s.First.At < s.Second.At, $"start {start}"));
+            // At the same speed all the way, but for the jump back, which is out of sight.
+            Assert.All(steps.Zip(steps.Skip(1)).Where(s => !s.Second.Again),
+                s => Assert.Equal((s.Second.At - s.First.At) * 1630, s.Second.Px - s.First.Px, 0.7));
+            Assert.All(steps.Where(s => s.Again), s => Assert.Equal(0, s.Px));
+            Assert.True(steps.Count(s => s.Again) <= 1);
+        }
+    }
+
+    [Theory]
+    [InlineData(720)]
+    [InlineData(800)]
+    public void A_streak_of_sand_never_crosses_the_screen_to_come_round(double h)
+    {
+        Assert.Equal(495, Sketches.Clumps.Sum(c => c.Members.Length));
+        foreach (var clump in Sketches.Clumps)
+        {
+            var path = clump.Path(h).ToList();
+            Assert.All(path, p => Assert.InRange(p.Py, 0, h));
+            Assert.All(path.Zip(path.Skip(1)), s =>
+            {
+                Assert.True((float)s.First.At < (float)s.Second.At, $"clump {clump.Number}: key frames at the same moment");
+                Assert.True(s.Second.Again || Math.Abs(s.Second.Py - s.First.Py) < 40, $"clump {clump.Number} jumps in sight");
+                Assert.True(!s.Second.Again || s.Second.At - s.First.At < 0.001, $"clump {clump.Number} stands still");
+            });
+        }
+    }
+
+    [Fact]
+    public void It_follows_the_game_window_and_is_made_again_only_for_a_new_size() => StaThread.Run(() =>
+    {
+        var made = 0;
+        var build = ScreenBorder.Composed(Color, ScreenGlowPattern.CornerBlooms, false, 1, (int)ScreenCorners.All)!;
+        var window = new CompositionGlowWindow(OffScreen, (stage, bounds) =>
+        {
+            made++;
+            return build(stage, bounds);
+        });
+        var moved = OffScreen with { X = -29000 };
+        window.PlaceInPixels(moved);
+        Assert.Equal((moved, 1), (NativeMethods.GetWindowBounds(window.Handle), made));
+
+        var resized = moved with { Width = 800, Height = 450 };
+        window.PlaceInPixels(resized);
+        Assert.Equal((resized, 2), (NativeMethods.GetWindowBounds(window.Handle), made));
+        window.Close();
+    });
+
+    [Fact]
+    public void Closing_it_says_so_once_and_it_can_still_be_told_to_move_or_fade() => StaThread.Run(() =>
+    {
+        var window = Open(OffScreen);
+        var closed = 0;
+        window.Closed += (_, _) => closed++;
+        window.Fade(new DoubleAnimation(0, 1, TimeSpan.FromSeconds(5)));
+        Assert.True(window.HoldsLook);
+
+        window.Close();
+        window.Close();
+        window.PlaceInPixels(OffScreen);
+        window.Fade(new DoubleAnimation(1, 0, TimeSpan.Zero));
+
+        Assert.Equal((1, false, false), (closed, window.IsVisible, window.HoldsLook));
+    });
+
+    [Fact]
+    public void Its_strength_follows_the_animation_with_no_other_window_open() => StaThread.Run(() =>
+    {
+        var window = Open(OffScreen);
+        Assert.Equal(0, window.Opacity); // not seen before it is faded in
+        var up = new DoubleAnimation(0, 0.7, TimeSpan.FromMilliseconds(200));
+        var done = new DispatcherFrame();
+        var completed = false;
+        up.Completed += (_, _) =>
+        {
+            completed = true;
+            done.Continue = false;
+        };
+        var giveUp = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(10) };
+        giveUp.Tick += (_, _) => done.Continue = false;
+        giveUp.Start();
+        window.Fade(up);
+
+        Dispatcher.PushFrame(done);
+
+        Assert.True(completed);
+        Assert.Equal(0.7, window.Opacity, 0.001);
+        window.Close();
+    });
+
+    [Fact]
+    public void A_glow_that_windows_cannot_show_is_tried_twice_and_left_to_WPF() => StaThread.Run(() =>
+    {
+        var tries = 0;
+        var window = FlashService.Composed(OffScreen, Color, Look, (_, _) =>
+        {
+            tries++;
+            throw new COMException("no graphics device");
+        });
+        Assert.Null(window);
+        Assert.Equal(2, tries);
+
+        // And once it works again, it is used again.
+        var next = FlashService.Composed(OffScreen, Color, Look);
+        Assert.NotNull(next);
+        next.Close();
+    });
+
+    [Fact]
+    public void Only_corner_blooms_and_sandstorm_are_moved_by_windows_for_now()
+    {
+        var composed = Enum.GetValues<ScreenGlowPattern>().Where(p => ScreenBorder.Composed(Color, p, false, 1, (int)ScreenCorners.All) is not null);
+        Assert.Equal([ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Sandstorm], composed);
+    }
+
+    [Fact]
+    public void Blossoms_keep_to_the_picked_corners()
+    {
+        Assert.Equal(4 * ScreenBorder.BloomsPerCorner, ScreenBorder.Blooms(1280, 720, (int)ScreenCorners.All).Count());
+        var topLeft = ScreenBorder.Blooms(1280, 720, 1).ToList();
+        Assert.Equal(ScreenBorder.BloomsPerCorner, topLeft.Count);
+        Assert.All(topLeft, b => Assert.True(b.At.X < 640 && b.At.Y < 360));
+    }
+
+    /// <summary>
+    /// Opt-in (MAPLEOVERLAY_RENDER_DIR): shows the glow over a dark window in the corner of the primary screen, drawn by WPF and
+    /// then by Windows, saves what the screen shows after 1 and 3.5 s, and says how far apart the later ones are.
+    /// </summary>
+    [Theory]
+    [InlineData(ScreenGlowPattern.CornerBlooms)]
+    [InlineData(ScreenGlowPattern.Sandstorm)]
+    public void Pictures(ScreenGlowPattern pattern)
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+        StaThread.Run(() =>
+        {
+            var place = new PixelRect(0, 0, 1280, 720);
+            var behind = new AlertWindow { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(20, 30, 50)) };
+            behind.PlaceInPixels(place);
+            behind.Show();
+            behind.PlaceInPixels(place);
+            var open = new List<byte[]>();
+            foreach (var composed in new[] { false, true })
+            {
+                IGlowWindow window;
+                if (composed)
+                {
+                    window = Open(place, pattern);
+                }
+                else
+                {
+                    var live = new LiveGlowWindow { Content = ScreenBorder.Build(Color, pattern) };
+                    live.PlaceInPixels(place);
+                    live.Show();
+                    live.PlaceInPixels(place);
+                    window = live;
+                }
+                window.Fade(new DoubleAnimation(0.8, 0.8, TimeSpan.FromMilliseconds(1)));
+                Wait(1000);
+                Save("1s");
+                Wait(2500);
+                open.Add(Save("3s"));
+                window.Close();
+                Wait(200);
+
+                byte[] Save(string moment)
+                {
+                    var shot = Shot(place);
+                    var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(shot) } };
+                    using var file = File.Create(Path.Combine(folder, $"{pattern}-{(composed ? "composition" : "wpf")}-{moment}.png"));
+                    png.Save(file);
+                    var pixels = new byte[place.Width * place.Height * 4];
+                    shot.CopyPixels(pixels, place.Width * 4, 0);
+                    return pixels;
+                }
+            }
+            behind.Close();
+            var apart = open[0].Zip(open[1], (a, b) => Math.Abs(a - b)).ToList();
+            foreach (var (name, pixels) in new[] { ("WPF", open[0]), ("Windows", open[1]) })
+            {
+                var green = pixels.Where((_, i) => i % 4 == 1).Select(v => (double)v).ToList();
+                var mean = green.Average();
+                output.WriteLine($"{pattern} by {name}: mean green {mean:0.00}, spread {Math.Sqrt(green.Average(v => (v - mean) * (v - mean))):0.00}");
+            }
+            output.WriteLine($"{pattern}, of 255: mean difference {apart.Average():0.000}, most {apart.Max()}, values more than 8 apart {apart.Count(d => d > 8) * 100.0 / apart.Count:0.000}%");
+        });
+    }
+
+    private static void Wait(int milliseconds)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+    }
+
+    private static BitmapSource Shot(PixelRect place)
+    {
+        using var bitmap = new System.Drawing.Bitmap(place.Width, place.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+        {
+            graphics.CopyFromScreen(place.X, place.Y, 0, 0, bitmap.Size);
+        }
+        var data = bitmap.LockBits(new System.Drawing.Rectangle(default, bitmap.Size), System.Drawing.Imaging.ImageLockMode.ReadOnly, bitmap.PixelFormat);
+        try
+        {
+            return BitmapSource.Create(place.Width, place.Height, 96, 96, PixelFormats.Bgr32, null, data.Scan0, data.Stride * place.Height, data.Stride);
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+    }
+}

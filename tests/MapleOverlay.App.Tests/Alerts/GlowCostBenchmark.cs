@@ -82,6 +82,39 @@ public class GlowCostBenchmark(ITestOutputHelper output)
         .. new[] { 1, 4 }.Select(count => Cells(flash, GlowStyle.Radiate, count)).Select(s => s with { Name = s.Name + ", opening", Settle = 0, Length = 800 }),
     ]);
 
+    /// <summary>
+    /// The screen glows that Windows moves against the same ones drawn by WPF: while the blossoms open, once they are open, and
+    /// opening again and again.
+    /// </summary>
+    [Fact]
+    public void Composition() => Run((flash, _) =>
+    [
+        new("nothing", () => () => { }) { Length = 2700 },
+        .. new[] { false, true }.SelectMany(composed => new[]
+        {
+            Blooms(flash, composed, "opening", repeat: false) with { Settle = 0, Length = 2700 },
+            Blooms(flash, composed, "open", repeat: false) with { Settle = 3000 },
+            Blooms(flash, composed, "repeating", repeat: true) with { Length = 3400 },
+            Sand(flash, composed, "with its start") with { Settle = 0, Length = 2000 },
+            Sand(flash, composed, "up") with { Length = 2500 },
+        }),
+    ]);
+
+    private static Scene Sand(FlashService flash, bool composed, string part) => Composable(flash, composed, ScreenGlowPattern.Sandstorm, "Sandstorm", part, repeat: false);
+
+    private static Scene Blooms(FlashService flash, bool composed, string part, bool repeat) => Composable(flash, composed, ScreenGlowPattern.CornerBlooms, "Corner blooms", part, repeat);
+
+    private static Scene Composable(FlashService flash, bool composed, ScreenGlowPattern pattern, string name, string part, bool repeat) => new($"{name} by {(composed ? "Windows" : "WPF")}, {part}", () =>
+    {
+        FlashService.UseComposition = composed;
+        flash.FlashBorder(Gold, 0.8, Long, new ScreenGlowLook(pattern, FadeMilliseconds: 0, Repeat: repeat));
+        return () =>
+        {
+            flash.CancelBorder();
+            FlashService.UseComposition = true;
+        };
+    }, "screen-glow.start");
+
     /// <summary>Every banner style: its first 0.8 s with the entrance, and while it just stays.</summary>
     [Fact]
     public void Banners() => Run((_, _) =>
@@ -242,6 +275,7 @@ public class GlowCostBenchmark(ITestOutputHelper output)
             var settings = new InMemorySettingsSection(AlertSettings.SectionKey);
             var flash = new FlashService(settings, () => Screen, dispatcher);
             using var meter = new GlowCpuMeter(dispatcher);
+            using var gpu = new GpuMeter();
             PerfProbe.Reset();
             PerfProbe.Enabled = true;
             try
@@ -251,6 +285,7 @@ public class GlowCostBenchmark(ITestOutputHelper output)
                 var scenes = build(flash, meter).Where(s => Only.Split(';').Any(part => s.Name.Contains(part, StringComparison.OrdinalIgnoreCase))).ToList();
                 var results = scenes.ToDictionary(s => s.Name, _ => new List<GlowCpu>());
                 var starts = scenes.ToDictionary(s => s.Name, _ => new List<double>());
+                var cards = scenes.ToDictionary(s => s.Name, _ => new List<(double Own, double Compositor, double CompositorCpu)>());
                 Still(Screen)(); // the first window of all is much slower
                 meter.Pump(1000);
                 for (var round = 0; round < Rounds; round++)
@@ -263,7 +298,9 @@ public class GlowCostBenchmark(ITestOutputHelper output)
                         {
                             meter.Pump(scene.Settle);
                         }
+                        gpu.Start();
                         results[scene.Name].Add(meter.Measure(scene.Length));
+                        cards[scene.Name].Add(gpu.Stop());
                         stop();
                         meter.Pump(150);
                         if (PerfProbe.Drain().FirstOrDefault(p => p.Part == scene.StartPart) is { Count: > 0 } start)
@@ -272,13 +309,13 @@ public class GlowCostBenchmark(ITestOutputHelper output)
                         }
                     }
                 }
-                output.WriteLine("| Scene | Process % | UI thread % | Render thread % | dwm % | WPF passes/s | Pictures/s | Million pixels/s | Strength changes/s | Start ms |");
-                output.WriteLine("|---|---|---|---|---|---|---|---|---|---|");
+                output.WriteLine("| Scene | Process % | UI thread % | Render thread % | dwm % | WPF passes/s | Pictures/s | Million pixels/s | Strength changes/s | Start ms | Graphics card %, own | Graphics card %, dwm |");
+                output.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
                 foreach (var scene in scenes)
                 {
                     var r = results[scene.Name];
                     output.WriteLine($"| {scene.Name} | {Spread(r.Select(x => x.Process))} | {Spread(r.Select(x => x.Ui))} | {Spread(r.Select(x => x.Render))} "
-                        + $"| {Spread(r.Select(x => x.Compositor))} | {Spread(r.Select(x => x.Passes))} | {Spread(r.Select(x => x.Pictures))} | {Spread(r.Select(x => x.Pixels))} | {Spread(r.Select(x => x.Strengths))} | {Spread(starts[scene.Name])} |");
+                        + $"| {Spread(cards[scene.Name].Select(c => c.CompositorCpu))} | {Spread(r.Select(x => x.Passes))} | {Spread(r.Select(x => x.Pictures))} | {Spread(r.Select(x => x.Pixels))} | {Spread(r.Select(x => x.Strengths))} | {Spread(starts[scene.Name])} | {Spread(cards[scene.Name].Select(c => c.Own))} | {Spread(cards[scene.Name].Select(c => c.Compositor))} |");
                 }
             }
             finally

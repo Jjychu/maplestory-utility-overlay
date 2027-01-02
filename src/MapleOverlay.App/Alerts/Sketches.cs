@@ -524,15 +524,13 @@ internal static partial class Sketches
                 var n = Noise(a / 330 - t * 1.5, b / 62 + Noise(a / 260 - t, 3) * 1.6) * 0.7 + Noise(a / 120 - t * 3.2, b / 26) * 0.3;
                 return (Soft(0.42, 0.85, n) * 0.3 * gust * Clear(a, b, h, 0.4), 0.3);
             });
-            var r = Rng(61);
-            for (var i = 0; i < 330; i++)
+            for (var i = 0; i < Streaks.Length; i++)
             {
-                double z = r(), v = 380 + z * 620;
-                var px = Wrap(r() * 1400 + t * v, ScreenWidth + 80) - 40;
-                var py = Wrap(r() * h + px * 0.06 + Math.Sin(px / 170 + i) * 12, h);
-                var light = r();
+                var (start, _, z, light) = Streaks[i];
+                var px = Wrap(start + t * Streaks[i].Speed, StreakTrack) - 40;
+                var py = StreakHeight(i, px, h);
                 x.DrawLine(
-                    Line(c[(0.22 + z * 0.5) * Clear(px, py, h, 0.42), 0.15 + light * 0.6], 0.8 + z * 1.3, PenLineCap.Round),
+                    Line(c[StreakStrength(i, px, py, h), 0.15 + light * 0.6], 0.8 + z * 1.3, PenLineCap.Round),
                     new Point(px, py), new Point(px - 6 - z * 20, py - 0.4 - z * 1.3));
             }
         };
