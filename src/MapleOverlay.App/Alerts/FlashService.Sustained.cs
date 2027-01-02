@@ -92,9 +92,7 @@ internal sealed partial class FlashService
         {
             return;
         }
-        glow.Window = Open(
-            layout.Bounds, IsStill(style),
-            scale => BuildVisual(style, glow.Color, layout, target, scale, (glow.Speed ?? current.GlowSpeedPercent) / 100.0), stopFade: null);
+        glow.Window = OpenIcon(style, glow.Color, layout, target, (glow.Speed ?? current.GlowSpeedPercent) / 100.0, stopFade: null);
         Track(glow.Window, b => GlowLayout.For(b, target, style)?.Bounds);
         Strengthen(glow);
     }

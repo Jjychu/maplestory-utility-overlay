@@ -31,7 +31,7 @@ So the detectors don't cause the spike, and icon glows cost little once they are
   0. Profile real fight starts. **Done**, see above.
   1. Prototype: the composition window with Corner blooms, then Sandstorm. Measure each alone and both together.
   2. Decide from the numbers and the look. If it is worth it, move the other moving screen glows over in groups: those made of moving pictures first, those drawn again every frame one by one.
-  3. Icon glows, only if still wanted: see Scope.
+  3. Icon glows. **Done** for the styles in use, see Scope.
 
 ## Results
 
@@ -148,11 +148,27 @@ The six that draw in and then hold still (Blade cuts, Constellation, Blossom bra
 - **Choppy on purpose saves nothing:** Bloom and Petal gust held still between 12 or 20 steps a second cost the same as at the full rate (`dwm.exe` 39.4 and 45.0 at 12, 38.5 and 40.9 at the full rate). So a frame rate setting would be for the look only. One was added for that, for each layer of a screen effect: Smooth or Choppy (2027-01-02 row in decisions.md).
 - **Not checked:** these 14 in a fight, and the game's frame rate with them.
 
+**Icon glows** (2027-01-02, the game and the overlay running; `GlowCostBenchmark.Icons`, `Icons_with_a_screen_glow`, `Icon_styles`). Five at once: Clashing steel, Sparkle, Confetti burst, Shine sweep and Orbit, a window each. CPU in percent of one core, medians of 4 rounds:
+
+| | App, WPF | App, composition | `dwm.exe`, WPF | `dwm.exe`, composition |
+|---|---|---|---|---|
+| First second (nothing: 2.1 + 41.2) | 37.8 | 19.5 | 52.1 | 53.4 |
+| Up | 15.6 | 2.3 | 43.0 | 51.7 |
+| Up, with Sandstorm by Windows (alone: 1.0 + 50.9) | 15.0 | 2.1 | 58.4 | 57.4 |
+
+- **Opening is the gain:** five together hold the UI thread for 40-72 ms instead of 123-191.
+- **The CPU gain is small:** the app saves about 13 points, and `dwm.exe` takes most of it back: 3 to 5 points less in all in most runs (14 in the one with Sandstorm above, 5 in the run before it), and `dwm.exe` swings by more than 5 by itself.
+- **What `dwm.exe` takes doesn't follow the number of parts:** five Shine sweeps (one moving part each) cost it no less than five Confetti bursts (18 each). It seems to be the price of anything that moves at the screen's rate, so icon glows beside a composition screen glow add little.
+- **A stand-in measured before they were built** (two halos, a rim and 12 sparks) promised more (`dwm.exe` 3 to 7 points). It also showed that one window for all five opens only about 15 ms sooner than a window each, so each keeps its own.
+- **The settings preview shows the same look:** Blade flurry, Clashing steel, Vortex, Collapsing star and Spell circle are each one list of pictures and movements (`Sketches.IconLayers`), which Windows plays in game and WPF draws for the preview and the fallback, at 20 pictures a second. The other ten keep their WPF look, which the new one follows closely.
+- **What looks a little different from before:** Clashing steel's sparks fly in three bundles and repeat after nine strikes. Vortex's streaks keep one bend. Spell circle is drawn in ten pieces that light up in turn instead of by a moving tip. Collapsing star's specks come in threes. Radiate's tint clears through four pictures. Patterns that repeat are already running when the glow opens.
+- **Not moved:** the eleven moving styles the maintainer doesn't use (square pulses, Lock-on, Radar sweep, Scan line, Blade cuts, Constellation, Constellation drift, Speed lines, Frozen over, Chaos burst, Ink circle) and Soft glow, a still picture.
+
 ## Scope
 
 - **In (step 1):** the composition window, uploading pictures, Corner blooms, a rebuilt Sandstorm, every option these two have now (colour, strength, speed, motion, fades, corners, repeat), the fallback, measurements, tests.
 - **Out for now:** the other screen glows, banners and other overlay widgets, the detectors and the screen grab.
-- **Icon glows, later if at all.** Composition could save at most the 2-3% of a core their drawing takes. Their larger cost is opening a window each, about 24 ms; composition helps there only together with one shared window for all of them, which is the part worth doing.
+- **Icon glows:** the 14 moving styles the maintainer uses, and Orbit twin, which is the same code (2027-01-02, see Results). First left out, as their drawing takes only 2-3% of a core in a fight; taken up because opening them is the larger cost.
 - **Stays as it is:** the soft glow, Edges and Vignette, which are still pictures already.
 
 ## Likely files

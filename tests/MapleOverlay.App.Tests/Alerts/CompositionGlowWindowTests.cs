@@ -454,7 +454,7 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
         });
     }
 
-    private static void Wait(int milliseconds)
+    internal static void Wait(int milliseconds)
     {
         var frame = new DispatcherFrame();
         var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(milliseconds) };
@@ -467,7 +467,7 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
         Dispatcher.PushFrame(frame);
     }
 
-    private static BitmapSource Shot(PixelRect place)
+    internal static BitmapSource Shot(PixelRect place)
     {
         using var bitmap = new System.Drawing.Bitmap(place.Width, place.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
         using (var graphics = System.Drawing.Graphics.FromImage(bitmap))

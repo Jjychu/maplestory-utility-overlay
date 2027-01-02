@@ -402,7 +402,17 @@ internal sealed partial class FlashService : IFlashService
     internal static CompositionGlowWindow? Composed(
         PixelRect bounds, AlertColor color, ScreenGlowLook look, Func<CompositionStage, PixelRect, CompositionLook>? make = null)
     {
-        if (!UseComposition || (make ?? ScreenBorder.Composed(color, look.Pattern, look.Repeat, look.PatternSpeed, look.Corners, look.BarPercent, look.Area)) is not { } build)
+        return Composed(bounds, make ?? ScreenBorder.Composed(color, look.Pattern, look.Repeat, look.PatternSpeed, look.Corners, look.BarPercent, look.Area), look.FadeMilliseconds, look.Choppy);
+    }
+
+    /// <summary>A glow round an icon: moved by Windows if its look can be, else a still picture or drawn by WPF.</summary>
+    private static IGlowWindow OpenIcon(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double speed, int? stopFade) =>
+        Composed(glow.Bounds, GlowVisuals.Composed(style, color, glow, target, speed), stopFade)
+        ?? Open(glow.Bounds, IsStill(style), scale => BuildVisual(style, color, glow, target, scale, speed), stopFade);
+
+    private static CompositionGlowWindow? Composed(PixelRect bounds, Func<CompositionStage, PixelRect, CompositionLook>? build, int? stopFade, bool choppy = false)
+    {
+        if (!UseComposition || build is null)
         {
             return null;
         }
@@ -411,7 +421,7 @@ internal sealed partial class FlashService : IFlashService
             var start = PerfProbe.Start();
             try
             {
-                var window = new CompositionGlowWindow(bounds, build, look.Choppy) { StopFadeMilliseconds = look.FadeMilliseconds };
+                var window = new CompositionGlowWindow(bounds, build, choppy) { StopFadeMilliseconds = stopFade };
                 PerfProbe.Stop("glow.window-create-show", start);
                 return window;
             }
@@ -563,7 +573,7 @@ internal sealed partial class FlashService : IFlashService
         }
 
         var speed = (tuning?.SpeedPercent ?? current.GlowSpeedPercent) / 100.0;
-        var window = Open(glow.Bounds, IsStill(style), scale => BuildVisual(style, color, glow, target, scale, speed), tuning?.StopFadeMilliseconds);
+        var window = OpenIcon(style, color, glow, target, speed, tuning?.StopFadeMilliseconds);
         Track(window, b => GlowLayout.For(b, target, style)?.Bounds);
         if (layered && skillId is not null)
         {

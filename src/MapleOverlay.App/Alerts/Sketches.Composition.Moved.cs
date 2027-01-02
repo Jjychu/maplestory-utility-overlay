@@ -193,13 +193,8 @@ internal static partial class Sketches
         for (var i = 0; i < cuts; i++)
         {
             var (a, b, a2, b2, wide) = FlurryCut(i, h);
-            double whole = Math.Sqrt((a2 - a) * (a2 - a) + (b2 - b) * (b2 - b)), angle = Degrees(Math.Atan2(b2 - b, a2 - a)), start = i / rate;
-            parts.Play(parts.Child(blade), cuts / rate, start, start + life, t =>
-            {
-                var f = (t - start) / life;
-                double head = Ease(f / 0.4), tail = Soft(0.25, 1, f) * 0.75;
-                return new Pose(a + (a2 - a) * tail, b + (b2 - b) * tail, angle, whole * Math.Max(0, head - tail) / length, wide * (1 - f * 0.5) / thick, 1 - Soft(0.45, 1, f));
-            });
+            double whole = Math.Sqrt((a2 - a) * (a2 - a) + (b2 - b) * (b2 - b)), angle = Degrees(Math.Atan2(b2 - b, a2 - a));
+            Again(parts, parts.Child(blade), cuts / rate, i / rate, life, age => SweepPose(age / life, a, b, a2, b2, angle, whole / length, wide / thick));
         }
     }
 

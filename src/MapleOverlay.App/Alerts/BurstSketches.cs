@@ -13,7 +13,7 @@ namespace MapleOverlay.App.Alerts;
 internal static partial class Sketches
 {
     /// <summary>One round, and when it goes off, in seconds: on the screen and round an icon.</summary>
-    private const double BuildCycle = 3.4, BuildBang = 2.4, IconCycle = 3, IconBang = 2;
+    private const double BuildCycle = 3.4, BuildBang = 2.4;
 
     // ----- shared -----
 
@@ -503,121 +503,5 @@ internal static partial class Sketches
             var z = (1.5 + random() * 3.5) * left;
             x.DrawEllipse(Brush(c[left, 0.3 + random() * 0.6]), null, new Point(Math.Cos(g + go * 0.7) * d, Math.Sin(g + go * 0.7) * d * 0.85), z, z);
         }
-    }
-
-    // ----- round a quickslot, in cell units -----
-
-    private static void Edge(DrawingContext x, Paint c, double alpha, double reach = 0.04, double width = 0.05, double light = 0.3) =>
-        x.DrawRoundedRectangle(null, Line(c[alpha, light], width), new Rect(-reach, -reach, 1 + 2 * reach, 1 + 2 * reach), 0.13, 0.13);
-
-    /// <summary>The ready glow the burst leaves behind.</summary>
-    private static void After(DrawingContext x, Paint c, double go)
-    {
-        if (go <= 0) return;
-        var k = 1 - Soft(0.75, 1, go);
-        Halo(x, 1, 0.3, c, 0.75 * k);
-        Edge(x, c, k, 0.04, 0.07);
-    }
-
-    private static void Bang(DrawingContext x, double go, Paint c, int count, int seed)
-    {
-        if (go <= 0) return;
-        Outside(x, 1, 2);
-        Flare(x, 0.5, 0.5, go, 1.15, c, 1);
-        Shock(x, 0.5, 0.5, go, 0.6, 1.5, c, 0.09, 0.42);
-        Shock(x, 0.5, 0.5, go - 0.08, 0.6, 1.5, c, 0.09, 0.42);
-        Sparks(x, 0.5, 0.5, go, count, 1.5, c, seed, 0.075, 0.6, 1, 0.2);
-        x.Pop();
-    }
-
-    private static void StarIcon(DrawingContext x, double t, Paint c)
-    {
-        var a = Wrap(t, IconCycle);
-        var go = a - IconBang;
-        var warm = Turn(c, 200);
-        if (go < 0)
-        {
-            double p = a / IconBang, hush = Soft(1.75, 1.95, a);
-            Halo(x, 1, 0.3, c, 0.75 * p * (1 - hush * 0.8));
-            Edge(x, c, 0.2 + 0.8 * p * (1 - hush * 0.6), 0.04, 0.03 + 0.06 * p);
-            Outside(x, 1, 2);
-            for (var i = 0; i < 38; i++) // specks of light are pulled in
-            {
-                var r = Rng(i * 5 + 2);
-                var f = (a - r() * 1.15) / 0.75;
-                if (f is <= 0 or >= 1) continue;
-                var from = r() * Tau;
-                Point At(double v)
-                {
-                    double d = 1.35 - 0.8 * Math.Pow(v, 1.6), g = from + 1.5 * v * v;
-                    return new Point(0.5 + Math.Cos(g) * d, 0.5 + Math.Sin(g) * d);
-                }
-                var color = (i % 3 != 0 ? c : warm)[Math.Min(1, f * 4), 0.5];
-                Comet(x, color, 0.045 + r() * 0.04, At, Math.Max(0, f - 0.3), f);
-            }
-            x.Pop();
-            return;
-        }
-        After(x, c, go);
-        Outside(x, 1, 2);
-        var wide = 0.12 * (1 - Ease(go / 0.55));
-        if (wide > 0.003)
-        {
-            var length = 1.75 * Ease(go / 0.15);
-            foreach (var turn in new[] { 0, Tau / 4 })
-            {
-                Move(x, 0.5, 0.5, turn);
-                Fill(x, c[1, 0.85], [new(-length, 0), new(0, -wide), new(length, 0), new(0, wide)]);
-                Back(x);
-            }
-        }
-        x.Pop();
-        Bang(x, go, c, 22, 12);
-    }
-
-    private static void SpellIcon(DrawingContext x, double t, Paint c)
-    {
-        var a = Wrap(t, IconCycle);
-        var go = a - IconBang;
-        if (go < 0)
-        {
-            double p = Clamp(a / 1.6), k = Soft(1.65, 1.95, a), radius = 1.02 - 0.26 * k;
-            Halo(x, 1, 0.3, c, 0.15 + 0.45 * p + 0.3 * k);
-            Outside(x, 1, 2);
-            x.PushTransform(new TranslateTransform(0.5, 0.5));
-            foreach (var (r, width, from) in new[] { (radius, 0.045, 0.0), (radius * 0.74, 0.03, 2.0) })
-            {
-                Arc(x, Line(c[0.3], width * 2.6, PenLineCap.Round), r, from, p);
-                Arc(x, Line(c[1, 0.6], width, PenLineCap.Round), r, from, p);
-            }
-            Move(x, 0, 0, a * 0.4 + Math.Pow(Math.Max(0, a - 1.2), 3) * 6);
-            for (var i = 0; i < 10; i++) // runes are written one by one
-            {
-                var f = Clamp(p * 12 - 1 - i);
-                if (f <= 0) continue;
-                x.PushTransform(new RotateTransform(i * 36));
-                x.PushTransform(new TranslateTransform(0, -radius * 0.87));
-                Rune(x, Line(c[f, 0.8], 0.035, PenLineCap.Round), i, 0.085);
-                Back(x);
-            }
-            Back(x, 4);
-            return;
-        }
-        After(x, c, go);
-        var past = go / 0.65;
-        if (past < 1)
-        {
-            Outside(x, 1, 2);
-            Move(x, 0.5, 0.5, 2 + go * 2);
-            for (var i = 0; i < 10; i++)
-            {
-                x.PushTransform(new RotateTransform(i * 36));
-                x.PushTransform(new TranslateTransform(0, -(0.66 + 0.75 * Ease(past))));
-                Rune(x, Line(c[1 - past, 0.8], 0.045, PenLineCap.Round), i, 0.11);
-                Back(x);
-            }
-            Back(x, 3);
-        }
-        Bang(x, go, c, 16, 15);
     }
 }

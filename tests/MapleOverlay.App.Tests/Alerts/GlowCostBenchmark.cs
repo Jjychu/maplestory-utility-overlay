@@ -259,6 +259,63 @@ public class GlowCostBenchmark(ITestOutputHelper output)
         return window.Close;
     });
 
+    /// <summary>Five icon glows at once, of the styles used most, by WPF and by Windows: as they open and once they are up.</summary>
+    [Fact]
+    public void Icons() => Run((flash, _) =>
+    [
+        new("nothing", () => () => { }) { Length = 2500 },
+        .. new[] { false, true }.SelectMany(composed => (Scene[])
+        [
+            IconRow(flash, composed, "opening", Popular) with { Settle = 0, Length = 1000 },
+            IconRow(flash, composed, "up", Popular) with { Length = 2500 },
+        ]),
+    ]);
+
+    /// <summary>The same five while a screen glow that Windows moves is up, as at the start of a fight.</summary>
+    [Fact]
+    public void Icons_with_a_screen_glow() => Run((flash, _) =>
+    [
+        .. new bool?[] { null, false, true }.Select(composed => new Scene($"Sandstorm {composed switch { null => "alone", false => "and 5 icon glows by WPF", _ => "and 5 icon glows by Windows" }}", () =>
+        {
+            flash.FlashBorder(Gold, 0.7, Long, new ScreenGlowLook(ScreenGlowPattern.Sandstorm));
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background); // it opens now, before the switch
+            var stop = composed is { } by ? IconRow(flash, by, "", Popular).Show() : () => { };
+            return () =>
+            {
+                stop();
+                flash.CancelBorder();
+            };
+        }) { Length = 2500 }),
+    ]);
+
+    /// <summary>Every icon glow that Windows moves, five of the same at once, by WPF and by Windows.</summary>
+    [Fact]
+    public void Icon_styles() => Run((flash, _) =>
+    [
+        .. Enum.GetValues<GlowStyle>()
+            .Where(s => GlowVisuals.Composed(s, Gold, GlowLayout.For(Screen, new ClientRect(0, 0, 56, 56), s)!.Value, new ClientRect(0, 0, 56, 56)) is not null)
+            .SelectMany(s => new[] { false, true }.Select(composed => IconRow(flash, composed, $"{s}", [s, s, s, s, s]) with { Settle = 300, Length = 1500 })),
+    ]);
+
+    private static readonly GlowStyle[] Popular = [GlowStyle.ClashingSteel, GlowStyle.Sparkle, GlowStyle.ConfettiBurst, GlowStyle.ShineSweep, GlowStyle.Orbit];
+
+    private static Scene IconRow(FlashService flash, bool composed, string name, GlowStyle[] styles) => new($"5 icon glows by {(composed ? "Windows" : "WPF")}, {name}", () =>
+    {
+        FlashService.UseComposition = composed;
+        for (var i = 0; i < styles.Length; i++)
+        {
+            flash.Flash(new ClientRect(1500 + i * 70, 1300, 56, 56), Gold, styles[i], $"skill-{i}", Long);
+        }
+        return () =>
+        {
+            FlashService.UseComposition = true;
+            for (var i = 0; i < styles.Length; i++)
+            {
+                flash.Cancel($"skill-{i}");
+            }
+        };
+    }, "glow.start");
+
     private static Scene Cells(FlashService flash, GlowStyle style, int count) => new($"{count} cell glow{(count > 1 ? "s" : "")}, {style}", () =>
     {
         for (var i = 0; i < count; i++)

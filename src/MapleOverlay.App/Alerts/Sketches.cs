@@ -89,32 +89,36 @@ internal static partial class Sketches
 
     public static SketchElement Icon(GlowStyle style, AlertColor color, double cell, double margin, double speed)
     {
+        var draw = IconLook(style, color, cell, margin);
+        double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => null };
+        return new SketchElement(
+            (x, _, t) => draw(x, t),
+            settle, repeat: false, frameRate: style == GlowStyle.SpeedLines ? 12 : AlertAnimations.FrameRate, speed: speed);
+    }
+
+    /// <summary>One moment of an icon look (for tests).</summary>
+    internal static void DrawIcon(DrawingContext x, GlowStyle style, AlertColor color, double cell, double margin, double t) => IconLook(style, color, cell, margin)(x, t);
+
+    private static Action<DrawingContext, double> IconLook(GlowStyle style, AlertColor color, double cell, double margin)
+    {
         var c = new Paint(color.R, color.G, color.B);
-        Action<DrawingContext, double> draw = style switch
+        Action<DrawingContext, double> draw = IconLayers(style, c, margin / cell) is { } layers ? InCells(cell, (x, t) => DrawLayers(x, layers, t)) : style switch
         {
             GlowStyle.BladeCuts => (x, t) => CutIcon(x, cell, margin, t / 0.5, c),
             GlowStyle.Constellation => (x, t) => ConstellationIcon(x, cell, margin, t / 0.6, c),
             GlowStyle.ConstellationDrift => (x, t) => DriftIcon(x, cell, margin, t, c),
-            GlowStyle.BladeFlurry => (x, t) => FlurryIcon(x, cell, margin, t, c),
             GlowStyle.SpeedLines => (x, t) => SpeedIcon(x, cell, margin, t, c),
             GlowStyle.FrozenOver => InCells(cell, (x, t) => FrozenIcon(x, t, c)),
-            GlowStyle.ClashingSteel => InCells(cell, (x, t) => ClashIcon(x, t, c)),
-            GlowStyle.Vortex => InCells(cell, (x, t) => VortexIcon(x, t, c)),
             GlowStyle.ChaosBurst => InCells(cell, (x, t) => BurstIcon(x, t, c)),
             GlowStyle.InkCircle => InCells(cell, (x, t) => EnsoIcon(x, t, c)),
-            GlowStyle.CollapsingStar => InCells(cell, (x, t) => StarIcon(x, t, c)),
-            GlowStyle.SpellCircle => InCells(cell, (x, t) => SpellIcon(x, t, c)),
             _ => throw new ArgumentOutOfRangeException(nameof(style)),
         };
-        double? settle = style switch { GlowStyle.BladeCuts => 0.5, GlowStyle.Constellation => 0.6, _ => null };
-        return new SketchElement(
-            (x, _, t) =>
-            {
-                x.PushTransform(new TranslateTransform(margin, margin));
-                draw(x, t);
-                x.Pop();
-            },
-            settle, repeat: false, frameRate: style == GlowStyle.SpeedLines ? 12 : AlertAnimations.FrameRate, speed: speed);
+        return (x, t) =>
+        {
+            x.PushTransform(new TranslateTransform(margin, margin));
+            draw(x, t);
+            x.Pop();
+        };
     }
 
     // ----- shared -----
@@ -292,27 +296,6 @@ internal static partial class Sketches
             0 => (w * u, k, w * v, k2), 1 => (w - k, h * u, w - k2, h * v), 2 => (w * v, h - k, w * u, h - k2), _ => (k, h * v, k2, h * u),
         };
         return (a, b, a2, b2, wide);
-    }
-
-    private static void FlurryIcon(DrawingContext x, double s, double m, double t, Paint c)
-    {
-        const double rate = 8;
-        Halo(x, s, m, c, 0.6);
-        Ring(x, s, c, 0.75, 0.05);
-        double o = m * 0.35, e = m * 0.9;
-        for (var j = 0; j < 7; j++)
-        {
-            var i = (int)Math.Floor(t * rate) - j;
-            if (i < 0) continue;
-            var f = (t - i / rate) / 0.8;
-            var r = Rng(i * 53 + 1);
-            double q = o * (0.3 + r()), z = o * (0.3 + r());
-            var line = (i % 4) switch
-            {
-                0 => (-e, -q, s + e, -z), 1 => (s + q, -e, s + z, s + e), 2 => (s + e, s + q, -e, s + z), _ => (-q, s + e, -z, -e),
-            };
-            Sweep(x, line, s * 0.15, f, c);
-        }
     }
 
     // ----- constellation -----
