@@ -1,3 +1,6 @@
+using MapleOverlay.Core.Detection;
+using MapleOverlay.Vision.Charges;
+
 namespace MapleOverlay.Vision.BuffBar;
 
 /// <summary>
@@ -40,10 +43,13 @@ public sealed class BuffIconTemplate
     public bool HasCountdown { get; }
 
     /// <summary>
-    /// The icon carries a count in its bottom-right corner: the corner is left out of matching and the detector reads
+    /// The icon carries a count in a bottom corner: the corner is left out of matching and the detector reads
     /// it, publishing <c>ChargeCountRead</c>. Not together with <see cref="HasCountdown"/>.
     /// </summary>
     public bool HasCount { get; private init; }
+
+    /// <summary>The picture shows its count in the bottom-left corner, so that corner is the one left out.</summary>
+    internal bool CountAtLeft { get; private init; }
 
     /// <summary>Where the number is on the icon (only used with <see cref="HasCountdown"/>).</summary>
     public CountdownLayout CountdownLayout { get; }
@@ -87,6 +93,8 @@ public sealed class BuffIconTemplate
         return new BuffIconTemplate(id, regions, width, height, gray, hasCountdown, countdownLayout ?? CountdownLayout.Centered)
         {
             HasCount = hasCount,
+            CountAtLeft = hasCount && width == height
+                && ChargeCountReader.Look(new CapturedFrame(width, height, rowStride, bgra[..(rowStride * (height - 1) + width * 4)].ToArray(), default), 0, 0, width).AtLeft,
         };
     }
 }

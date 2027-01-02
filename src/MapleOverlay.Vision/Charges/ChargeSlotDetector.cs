@@ -79,7 +79,7 @@ public sealed class ChargeSlotDetector : IDetector
                 count.Hold(); // the frame covers part of the number: the last one stays until it can be read again
                 continue;
             }
-            var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width, out var sure);
+            var (read, sure, _) = count.Read(frame, box.X, box.Y, box.Width);
             if (read is null && ChargeCountReader.IsWashedOut(frame, box.X, box.Y, box.Width))
             {
                 count.Hold(); // the flash after a use: not the same as no number
@@ -95,7 +95,7 @@ public sealed class ChargeSlotDetector : IDetector
                 Tell(uses.Id, casts.Look(castFrame, frame.Timestamp), uses, events);
                 continue; // the frame covers the number
             }
-            var read = ChargeCountReader.Read(frame, box.X, box.Y, box.Width, out var sure);
+            var (read, sure, atLeft) = ChargeCountReader.Look(frame, box.X, box.Y, box.Width, look.NumberAtLeft);
             if (read is not null || IsInSight(frame, box, look))
             {
                 Tell(uses.Id, casts.LookWithout(frame.Timestamp), uses, events);
@@ -103,7 +103,7 @@ public sealed class ChargeSlotDetector : IDetector
             }
             if (read is not null && sure && read == uses.Count)
             {
-                look.Learn(frame, box);
+                look.Learn(frame, box, atLeft);
             }
         }
     }

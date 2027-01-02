@@ -34,7 +34,7 @@ public static class ScreenGlowLayers
 
     /// <summary>
     /// Switches the layer at <paramref name="place"/> on or off. A screen glow keeps at least one; taking the first away moves
-    /// another into its place.
+    /// another into its place. A layer that is off keeps its settings until it is on again, whatever the others do meanwhile.
     /// </summary>
     public static void Use(IScreenGlowChoice choice, int place, bool on)
     {
@@ -47,8 +47,12 @@ public static class ScreenGlowLayers
         if (on && layer is null && !(place == 1 && At(choice, 0) is null))
         {
             var basic = place == Glow;
+            // One of its own kind; else one never set up, as another holds a layer that is only switched off.
+            var unused = new ScreenGlowOptions();
             var free = new[] { second, second.EnsureThird() }.Where(l => !l.Enabled)
-                .OrderByDescending(l => ScreenGlowLimits.IsBasic(l.Pattern) == basic).FirstOrDefault();
+                .OrderByDescending(l => ScreenGlowLimits.IsBasic(l.Pattern) == basic && !IsUnused(l))
+                .ThenByDescending(IsUnused).FirstOrDefault();
+            bool IsUnused(ScreenGlowOptions l) => l.SameAs(unused) && l.LeadSeconds == unused.LeadSeconds;
             if (free is not null)
             {
                 if (ScreenGlowLimits.IsBasic(free.Pattern) != basic)
@@ -64,8 +68,11 @@ public static class ScreenGlowLayers
         }
         else if (!on && ReferenceEquals(layer, choice) && Active(choice).ElementAtOrDefault(1) is ScreenGlowOptions next)
         {
-            var moved = next.Clone();
+            // They trade places, so that the one switched off is still there.
+            var moved = new ScreenGlowOptions();
+            ScreenGlowLimits.CopyLayer(next, moved);
             next.Enabled = false;
+            ScreenGlowLimits.CopyLayer(choice, next);
             ScreenGlowLimits.CopyLayer(moved, choice);
         }
     }
@@ -113,6 +120,8 @@ public class SharedScreenGlow : IScreenGlowChoice, IMixedValues
     /// <summary>The layers it stands for, one for each screen glow that has it.</summary>
     public IReadOnlyList<IScreenGlowChoice> Layers => _layers();
 
+    private IScreenGlowChoice? _lastFirst;
+
     public string GlowColor { get => First.GlowColor; set => Edit(l => l.GlowColor = value); }
 
     public ScreenGlowPattern Pattern { get => First.Pattern; set => Edit(l => l.Pattern = value); }
@@ -155,7 +164,8 @@ public class SharedScreenGlow : IScreenGlowChoice, IMixedValues
 
     public bool HasLead => First.HasLead;
 
-    private IScreenGlowChoice First => Layers[0];
+    // Once the layer is off everywhere, controls that haven't gone yet still read what was there.
+    private IScreenGlowChoice First => _lastFirst = Layers.FirstOrDefault() ?? _lastFirst ?? new ScreenGlowOptions();
 
     public bool IsMixed(string property) => Readers.TryGetValue(property, out var read) && Layers.Select(read).Distinct().Skip(1).Any();
 
@@ -210,6 +220,9 @@ public sealed class ScreenGlowGroup : SharedScreenGlow, IDisposable
         var count = _places[place].Layers.Count;
         return count == 0 ? false : count == _members.Count ? true : null;
     }
+
+    /// <summary>A change to them is part way through.</summary>
+    public bool Writing => _editing.Busy;
 
     public void Dispose() => Subscribe(false);
 
@@ -267,7 +280,7 @@ public sealed class ScreenGlowGroup : SharedScreenGlow, IDisposable
             Busy = true;
             try
             {
-                change();
+                ChangesTogether.Make(change);
             }
             finally
             {

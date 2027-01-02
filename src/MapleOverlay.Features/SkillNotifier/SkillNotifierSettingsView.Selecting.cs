@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.SkillNotifier;
@@ -105,7 +106,8 @@ public partial class SkillNotifierSettingsView
         StopSelecting();
         if (open is not null && (open.IsReadyCheck || Settings.Skills.Contains(open)))
         {
-            Select(open);
+            _selected = open;
+            _showAlt = open.IsAlternative; // the grid shows the set the skill is in
         }
         Refresh();
     }
@@ -245,7 +247,7 @@ public partial class SkillNotifierSettingsView
     {
         foreach (var name in new[]
                  {
-                     "TestButton", "LookSwitchButton", "ChangeImageButton", "SlotImageButton", "SkillIconButton", "RenameButton", "NameBox", "StatusRow",
+                     "LookSwitchButton", "ChangeImageButton", "SlotImageButton", "SkillIconButton", "RenameButton", "NameBox", "StatusRow",
                      "LeadBlock", "CountdownRow", "SoundLeadRow", "TickRow", "GlowSubTabs", "GlowLeadRow", "GlowAtReadyRow",
                  })
         {
@@ -253,6 +255,10 @@ public partial class SkillNotifierSettingsView
             {
                 panel.Children.Remove(part);
             }
+        }
+        if (LogicalTreeHelper.FindLogicalNode(detail, "TestButton") is Button test)
+        {
+            test.ToolTip = "Show the screen effect now: that of the first selected skill that has it on";
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "UndoSkillButton") is Button undo)
         {
@@ -291,10 +297,13 @@ public partial class SkillNotifierSettingsView
         _editingSeveral = true;
         try
         {
-            foreach (var skill in skills)
+            ChangesTogether.Make(() =>
             {
-                change(skill);
-            }
+                foreach (var skill in skills)
+                {
+                    change(skill);
+                }
+            });
         }
         finally
         {

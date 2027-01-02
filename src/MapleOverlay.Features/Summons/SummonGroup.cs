@@ -159,10 +159,13 @@ internal sealed class SummonGroup : ISoundChoice, IGlowColorChoice, IMixedValues
         Writing = true;
         try
         {
-            foreach (var summon in Summons)
+            ChangesTogether.Make(() =>
             {
-                change(summon);
-            }
+                foreach (var summon in Summons)
+                {
+                    change(summon);
+                }
+            });
         }
         finally
         {

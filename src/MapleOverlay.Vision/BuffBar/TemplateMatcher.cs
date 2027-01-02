@@ -31,6 +31,9 @@ internal sealed class PreparedTemplate
     /// <summary>A 32 px icon without its bottom-right corner, where a count is.</summary>
     private static readonly (int Left, int Top, int Right, int Bottom)[] AroundCount = [(2, 2, 30, 20), (2, 20, 14, 30)];
 
+    /// <summary>The same without its bottom-left corner.</summary>
+    private static readonly (int Left, int Top, int Right, int Bottom)[] AroundCountAtLeft = [(2, 2, 30, 20), (18, 20, 30, 30)];
+
     /// <summary>What is compared of an icon without a number.</summary>
     private static readonly (int Left, int Top, int Right, int Bottom)[] InsideFrame = [(3, 0, 29, 3), (0, 3, 32, 29), (3, 29, 29, 32)];
 
@@ -41,7 +44,7 @@ internal sealed class PreparedTemplate
     internal const int MinHalvedSize = 48;
 
     public PreparedTemplate(BuffIconTemplate template)
-        : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown ? template.CountdownLayout.Bands : template.HasCount ? AroundCount : null, halve: true)
+        : this(template.Gray.ToArray(), template.Width, template.Height, template.HasCountdown ? template.CountdownLayout.Bands : template.CountAtLeft ? AroundCountAtLeft : template.HasCount ? AroundCount : null, halve: true)
     {
         CountdownLayout = template.CountdownLayout;
         if (template.HasCountdown && template.CountdownLayout == CountdownLayout.Centered)
