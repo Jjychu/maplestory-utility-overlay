@@ -484,7 +484,7 @@ public class CombinedBannersTests
 
         var host = stage.Window.HostFor(Summon)!;
         stage.Window.BeginResize(host, new Point(0, 0));
-        stage.Window.ResizeTo(host, new Point(-host.ActualWidth / 3, -host.ActualHeight / 3));
+        stage.Window.ResizeTo(host, new Point(-host.ActualWidth / 3, -host.ActualHeight / 3), snap: false);
         Assert.All(all, id => Assert.Equal(1, stage.Window.HostFor(id)!.Scale, 2)); // as it is dragged
         Assert.All(all, id => Assert.Equal(1.5, stage.Layout.GetScale(id)));
         stage.Window.EndResize();

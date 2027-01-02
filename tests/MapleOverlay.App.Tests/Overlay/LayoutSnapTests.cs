@@ -77,4 +77,41 @@ public class LayoutSnapTests
 
         Assert.Equal(450, result.TopLeft.X);
     }
+
+    [Theory]
+    [InlineData(1.45, 1.5)] // 5 units of a side of 100
+    [InlineData(1.55, 1.5)]
+    [InlineData(1.43, 1.43)] // 7 units: out of reach
+    [InlineData(1.58, 1.6)] // the nearer of two
+    public void A_size_is_pulled_onto_the_nearest_other_size_in_reach(double scale, double expected)
+    {
+        var (snapped, matches) = LayoutSnap.SnapScale(scale, [1.5, 1.6], side: 100, max: 10);
+
+        Assert.Equal(expected, snapped);
+        Assert.Equal(expected == scale ? 0 : 1, matches.Count);
+    }
+
+    [Fact]
+    public void Every_item_of_that_size_is_named()
+    {
+        Assert.Equal([0, 2], LayoutSnap.SnapScale(1.52, [1.5, 3, 1.5], side: 100, max: 10).Matches);
+    }
+
+    [Theory]
+    [InlineData(3.99, 4.01, 10)] // over 400 %
+    [InlineData(0.5, 0.49, 10)] // under 50 %
+    [InlineData(1.98, 2, 1.99)] // no room on screen
+    public void A_size_that_cannot_be_reached_is_not_pulled_onto(double scale, double other, double max)
+    {
+        var (snapped, matches) = LayoutSnap.SnapScale(scale, [other], side: 100, max);
+
+        Assert.Equal(scale, snapped);
+        Assert.Empty(matches);
+    }
+
+    [Theory]
+    [InlineData(4.03, 4)]
+    [InlineData(0.48, 0.5)]
+    public void The_limits_themselves_can_be_pulled_onto(double scale, double limit) =>
+        Assert.Equal(limit, LayoutSnap.SnapScale(scale, [limit], side: 100, max: 10).Scale);
 }
