@@ -16,27 +16,29 @@ namespace MapleOverlay.App.Alerts;
 internal static partial class GlowVisuals
 {
     /// <summary>What makes <paramref name="style"/> for <see cref="CompositionGlowWindow"/>, or null if only WPF draws it.</summary>
-    public static Func<CompositionStage, PixelRect, CompositionLook>? Composed(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double speed = 1)
+    /// <param name="once">Play once, then hold, if the style can (<see cref="GlowStyles.CanPlayOnce"/>).</param>
+    public static Func<CompositionStage, PixelRect, CompositionLook>? Composed(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double speed = 1, bool once = false)
     {
+        once &= GlowStyles.CanPlayOnce(style);
         Action<CompositionParts, Frame>? fill = style switch
         {
-            GlowStyle.Radiate => (parts, f) => MovedRadiate(parts, f, glow, target, speed),
+            GlowStyle.Radiate => (parts, f) => MovedRadiate(parts, f, glow, target, speed, once),
             GlowStyle.Orbit => (parts, f) => MovedOrbit(parts, f, glow, target, 1),
             GlowStyle.OrbitTwin => (parts, f) => MovedOrbit(parts, f, glow, target, 2),
             GlowStyle.ShineSweep => MovedShine,
-            GlowStyle.ThinRipples => MovedRipples,
+            GlowStyle.ThinRipples => (parts, f) => MovedRipples(parts, f, once),
             GlowStyle.Sparkle => MovedSparkle,
             GlowStyle.NeonFlicker => MovedNeon,
-            GlowStyle.ConfettiBurst => MovedConfetti,
+            GlowStyle.ConfettiBurst => (parts, f) => MovedConfetti(parts, f, once),
             GlowStyle.FallingPetals => MovedPetals,
             GlowStyle.Butterfly => MovedButterfly,
-            _ => Sketches.MovedIcon(style, color) is { } sketch ? (parts, f) => sketch(parts, f.W, f.M) : null,
+            _ => Sketches.MovedIcon(style, color, once) is { } sketch ? (parts, f) => sketch(parts, f.W, f.M) : null,
         };
         return fill is null ? null : (stage, bounds) => CompositionParts.Look(stage, bounds, speed, parts =>
         {
             var scale = bounds.Width / parts.Width;
             fill(parts, new Frame(ToColor(color), glow.Spread / scale, target.Width / scale, target.Height / scale, glow.Ring / scale, scale));
-        });
+        }, once: once);
     }
 
     /// <summary>The cell in the glow's window, in WPF's units: the margin round it, its size, the ring's width, and how many pixels a unit has.</summary>
@@ -60,7 +62,14 @@ internal static partial class GlowVisuals
 
     private static Vector3 Even(double scale) => new((float)scale, (float)scale, 1);
 
-    private static void MovedRadiate(CompositionParts parts, Frame f, GlowGeometry glow, ClientRect target, double speed)
+    /// <summary>The first or second of two waves that go out once, the second half a life after the first. <paramref name="pose"/> is by how far it is (0 to 1).</summary>
+    private static void Wave(CompositionParts parts, SpriteVisual part, double life, int which, Func<double, Pose> pose)
+    {
+        var start = which * life / 2;
+        parts.Play(part, life * 1.5, start, start + life, t => pose(Math.Clamp((t - start) / life, 0, 1)) with { X = part.CenterPoint.X, Y = part.CenterPoint.Y });
+    }
+
+    private static void MovedRadiate(CompositionParts parts, Frame f, GlowGeometry glow, ClientRect target, double speed, bool once)
     {
         var (c, m, w, h, ring, scale) = f;
         var maxScale = RadiateMaxScale(glow, target);
@@ -73,6 +82,11 @@ internal static partial class GlowVisuals
             }, m, m);
             var seconds = GlowMotion.RadiatePulse.TotalSeconds;
             (double Scale, double Opacity) At(double p) => GlowMotion.RadiateHalo(GlowMotion.RadiatePulse * Math.Min(p, 0.99999), maxScale);
+            if (once)
+            {
+                Wave(parts, halo, seconds, i, p => new Pose(0, 0, 0, At(p).Scale, At(p).Scale, At(p).Opacity));
+                continue;
+            }
             parts.Loop(halo, "Scale", seconds, i / 2.0, p => Even(At(p).Scale), HaloSamples);
             parts.Loop(halo, "Opacity", seconds, i / 2.0, (0, At(0).Opacity), (1, At(1).Opacity));
         }
@@ -162,13 +176,18 @@ internal static partial class GlowVisuals
         parts.Slide(light, icon, new Rect(m, m, w, h), loop, loop / ShineLap.TotalSeconds);
     }
 
-    private static void MovedRipples(CompositionParts parts, Frame f)
+    private static void MovedRipples(CompositionParts parts, Frame f, bool once)
     {
         var (c, m, w, h, ring, _) = f;
         var reach = m * 0.9;
         for (var i = 0; i < 2; i++)
         {
             var wave = Show(parts, new Border { Width = w, Height = h, BorderThickness = new Thickness(Math.Max(1, ring * 0.6)), CornerRadius = new CornerRadius(ring * 2), BorderBrush = new SolidColorBrush(Lighten(c, 0.2)) }, m, m);
+            if (once)
+            {
+                Wave(parts, wave, RippleLife.TotalSeconds, i, p => new Pose(0, 0, 0, 1 + 2 * reach * p / Math.Max(1, w), 1 + 2 * reach * p / Math.Max(1, h), RippleOpacity(p)));
+                continue;
+            }
             parts.Loop(wave, "Scale", RippleLife.TotalSeconds, i / 2.0, p => new Vector3((float)(1 + 2 * reach * p / Math.Max(1, w)), (float)(1 + 2 * reach * p / Math.Max(1, h)), 1), 1);
             parts.Loop(wave, "Opacity", RippleLife.TotalSeconds, i / 2.0, RippleOpacity, 14);
         }
@@ -212,7 +231,7 @@ internal static partial class GlowVisuals
         parts.Loop(Show(parts, sign, 0, 0), "Opacity", length, 0, [.. levels]);
     }
 
-    private static void MovedConfetti(CompositionParts parts, Frame f)
+    private static void MovedConfetti(CompositionParts parts, Frame f, bool once)
     {
         var (c, m, w, h, ring, _) = f;
         var seconds = ConfettiBurstLength.TotalSeconds;
@@ -224,7 +243,11 @@ internal static partial class GlowVisuals
         border.Effect = null;
         foreach (var part in new[] { glow, border })
         {
-            parts.Loop(Show(parts, part, m, m), "Opacity", seconds, 0, (0, 1), (1, 0.35));
+            var shown = Show(parts, part, m, m);
+            if (!once) // else it stays at full strength
+            {
+                parts.Loop(shown, "Opacity", seconds, 0, (0, 1), (1, 0.35));
+            }
         }
         var cell = Math.Min(w, h);
         for (var i = 0; i < ConfettiCount; i++)

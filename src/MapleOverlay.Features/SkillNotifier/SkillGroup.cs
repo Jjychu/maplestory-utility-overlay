@@ -24,6 +24,7 @@ internal sealed class SkillGroup : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         [nameof(GlowIntensity)] = s => s.GlowIntensity,
         [nameof(GlowStopFadeMilliseconds)] = s => s.GlowStopFadeMilliseconds,
         [nameof(GlowSpeedPercent)] = s => s.GlowSpeedPercent,
+        [nameof(GlowPlayOnce)] = s => s.GlowPlayOnce,
         [nameof(GlowOnSkipOnly)] = s => s.GlowOnSkipOnly,
         [nameof(ResetsMidCooldown)] = s => s.ResetsMidCooldown,
         [nameof(BorderGlow)] = s => s.BorderGlow,
@@ -96,6 +97,11 @@ internal sealed class SkillGroup : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
     public int GlowSpeedPercent { get => First.GlowSpeedPercent; set => Edit(s => s.GlowSpeedPercent = value); }
 
+    public bool? GlowPlayOnce { get => Same(s => s.GlowPlayOnce); set => Write(value, (s, on) => s.GlowPlayOnce = on); }
+
+    /// <summary>At least one of them has a style that can play once.</summary>
+    public bool OffersGlowPlayOnce => Skills.Any(s => s.OffersGlowPlayOnce);
+
     public bool? GlowOnSkipOnly { get => Same(s => s.GlowOnSkipOnly); set => Write(value, (s, on) => s.GlowOnSkipOnly = on); }
 
     public bool? ResetsMidCooldown { get => Same(s => s.ResetsMidCooldown); set => Write(value, (s, on) => s.ResetsMidCooldown = on); }
@@ -163,7 +169,7 @@ internal sealed class SkillGroup : ISoundChoice, IGlowColorChoice, IGlowPreviewC
 
     private void Tell()
     {
-        foreach (var name in Readers.Keys.Append(nameof(GlowStyle)))
+        foreach (var name in Readers.Keys.Append(nameof(GlowStyle)).Append(nameof(OffersGlowPlayOnce)))
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

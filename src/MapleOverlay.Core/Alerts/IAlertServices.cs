@@ -82,7 +82,8 @@ public interface IAlertServices
 /// <param name="Intensity">Peak opacity, as <see cref="AlertSettings.FlashIntensity"/>.</param>
 /// <param name="StopFadeMilliseconds">Fade when stopped early, as <see cref="AlertSettings.GlowStopFadeMilliseconds"/>.</param>
 /// <param name="SpeedPercent">How fast the moving styles go, as <see cref="AlertSettings.GlowSpeedPercent"/>.</param>
-public sealed record GlowTuning(int Milliseconds, double Intensity, int StopFadeMilliseconds, int SpeedPercent = AlertSettings.DefaultGlowSpeedPercent)
+/// <param name="PlayOnce">Play once, then hold the glow round the edge (<see cref="GlowStyles.CanPlayOnce"/>; other styles go on).</param>
+public sealed record GlowTuning(int Milliseconds, double Intensity, int StopFadeMilliseconds, int SpeedPercent = AlertSettings.DefaultGlowSpeedPercent, bool PlayOnce = false)
 {
     public static GlowTuning From(AlertSettings settings) =>
         new(settings.FlashMilliseconds, settings.FlashIntensity, settings.GlowStopFadeMilliseconds, settings.GlowSpeedPercent);
@@ -381,7 +382,8 @@ public interface IFlashService
     /// </summary>
     /// <param name="strength">Opacity, 0-1.</param>
     /// <param name="speedPercent">How fast the moving styles go; null is the speed set for all glows.</param>
-    void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speedPercent = null) =>
+    /// <param name="playOnce">As <see cref="GlowTuning.PlayOnce"/>.</param>
+    void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speedPercent = null, bool playOnce = false) =>
         Flash(target, color, style, tag, TimeSpan.FromHours(1), GlowTuning.From(new AlertSettings()) with { Intensity = strength });
 
     /// <summary>Fades out what <see cref="Sustain"/> keeps up under this tag.</summary>
@@ -433,4 +435,7 @@ public interface IGlowPreviewChoice : INotifyPropertyChanged
 
     /// <summary>How fast the moving styles go, as <see cref="AlertSettings.GlowSpeedPercent"/>.</summary>
     int GlowSpeedPercent { get; }
+
+    /// <summary>As <see cref="GlowTuning.PlayOnce"/>.</summary>
+    bool? GlowPlayOnce { get; }
 }

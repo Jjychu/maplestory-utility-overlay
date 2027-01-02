@@ -17,10 +17,10 @@ internal sealed partial class FlashService
 
     private readonly Dictionary<string, Sustained> _sustained = new(StringComparer.Ordinal);
 
-    private sealed class Sustained(ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speed)
+    private sealed class Sustained(ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speed, bool playOnce)
     {
         /// <summary>Everything but the strength: a change of any of it needs a new window.</summary>
-        public (ClientRect, AlertColor, GlowStyle?, int?) Picture => (target, color, style, speed);
+        public (ClientRect, AlertColor, GlowStyle?, int?, bool) Picture => (target, color, style, speed, playOnce);
 
         public ClientRect Target => target;
 
@@ -30,13 +30,15 @@ internal sealed partial class FlashService
 
         public int? Speed => speed;
 
+        public bool PlayOnce => playOnce;
+
         public double Strength { get; set; } = strength;
 
         public IGlowWindow? Window { get; set; }
     }
 
-    public void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speedPercent = null) =>
-        Guarded(() => Keep(tag, new Sustained(target, color, style, Math.Clamp(strength, 0, 1), speedPercent)));
+    public void Sustain(string tag, ClientRect target, AlertColor color, GlowStyle? style, double strength, int? speedPercent = null, bool playOnce = false) =>
+        Guarded(() => Keep(tag, new Sustained(target, color, style, Math.Clamp(strength, 0, 1), speedPercent, playOnce)));
 
     public void EndSustained(string tag) => Guarded(() =>
     {
@@ -92,7 +94,7 @@ internal sealed partial class FlashService
         {
             return;
         }
-        glow.Window = OpenIcon(style, glow.Color, layout, target, (glow.Speed ?? current.GlowSpeedPercent) / 100.0, stopFade: null);
+        glow.Window = OpenIcon(style, glow.Color, layout, target, (glow.Speed ?? current.GlowSpeedPercent) / 100.0, glow.PlayOnce, stopFade: null);
         Track(glow.Window, b => GlowLayout.For(b, target, style)?.Bounds);
         Strengthen(glow);
     }

@@ -86,6 +86,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
     private double _glowIntensity = 0.7;
     private int _glowStopFadeMilliseconds = AlertSettings.DefaultGlowStopFadeMilliseconds;
     private int _glowSpeedPercent = AlertSettings.DefaultGlowSpeedPercent;
+    private bool _glowPlayOnce;
     private bool _legacyGlowTimed;
     private int? _legacyGlowLimitSeconds;
     private bool _repeatUntilRecast;
@@ -724,12 +725,20 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         set => Set(ref _glowSpeedPercent, Math.Clamp(value, AlertSettings.MinGlowSpeedPercent, AlertSettings.MaxGlowSpeedPercent));
     }
 
+    /// <summary>Play the glow once, then hold the glow round the edge (only the styles that <see cref="GlowStyles.CanPlayOnce"/>).</summary>
+    public bool GlowPlayOnce { get => _glowPlayOnce; set => Set(ref _glowPlayOnce, value); }
+
+    /// <summary>Whether the page offers <see cref="GlowPlayOnce"/>.</summary>
+    [JsonIgnore]
+    public bool OffersGlowPlayOnce => GlowStyles.CanPlayOnce(GlowStyle);
+
     /// <summary>Copies the glow settings for all skills (strength, fade, speed) into this summon.</summary>
     public void UseGlowDefaults(GlowTuning shared)
     {
         GlowIntensity = shared.Intensity;
         GlowStopFadeMilliseconds = shared.StopFadeMilliseconds;
         GlowSpeedPercent = shared.SpeedPercent;
+        GlowPlayOnce = shared.PlayOnce;
         HasOwnGlow = true;
     }
 
@@ -777,6 +786,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
             if (Set(ref _glowStyle, value))
             {
                 Raise(nameof(GlowStyleChoice));
+                Raise(nameof(OffersGlowPlayOnce));
             }
         }
     }
@@ -919,6 +929,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         GlowIntensity = from.GlowIntensity;
         GlowStopFadeMilliseconds = from.GlowStopFadeMilliseconds;
         GlowSpeedPercent = from.GlowSpeedPercent;
+        GlowPlayOnce = from.GlowPlayOnce;
         HasOwnGlow = from.HasOwnGlow;
     }
 
@@ -968,6 +979,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         GlowIntensity = GlowIntensity,
         GlowStopFadeMilliseconds = GlowStopFadeMilliseconds,
         GlowSpeedPercent = GlowSpeedPercent,
+        GlowPlayOnce = GlowPlayOnce,
         HasOwnGlow = HasOwnGlow,
         OnlyInBossFights = OnlyInBossFights,
         EndsWithIcon = EndsWithIcon,

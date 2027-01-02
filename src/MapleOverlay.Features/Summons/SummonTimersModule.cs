@@ -436,7 +436,7 @@ public sealed partial class SummonTimersModule : IFeatureModule, IBuffCountdownW
     /// <summary>The summon's own glow strength, fade and speed; its length is the max duration (a test: the Alerts page's).</summary>
     private static GlowTuning TuningOf(Summon summon, TimeSpan? length, IAlertServices alerts) =>
         new((int)(length ?? TimeSpan.FromMilliseconds(alerts.GlowDefaults.Milliseconds)).TotalMilliseconds,
-            summon.GlowIntensity, summon.GlowStopFadeMilliseconds, summon.GlowSpeedPercent);
+            summon.GlowIntensity, summon.GlowStopFadeMilliseconds, summon.GlowSpeedPercent, summon.GlowPlayOnce);
 
     private void Glow(Summon summon, TimeSpan? length, TimeSpan? now)
     {

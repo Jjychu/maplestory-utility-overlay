@@ -36,11 +36,13 @@ internal sealed class CompositionParts
     private readonly CompositionEasingFunction _linear;
     private readonly CompositionEasingFunction _jump;
     private readonly double _speed;
+    private readonly bool _once;
     private readonly double _scale;
 
-    private CompositionParts(CompositionStage stage, CompositionLook look, PixelRect bounds, double speed, double? width)
+    private CompositionParts(CompositionStage stage, CompositionLook look, PixelRect bounds, double speed, double? width, bool once)
     {
         (_stage, _look, _speed) = (stage, look, speed is > 0 and <= 4 ? speed : 1);
+        _once = once;
         _scale = width is { } units ? bounds.Width / units : ScaleAt(bounds);
         (Width, Height) = (bounds.Width / _scale, bounds.Height / _scale);
         look.Root.Scale = new Vector3((float)_scale, (float)_scale, 1);
@@ -50,12 +52,13 @@ internal sealed class CompositionParts
 
     /// <summary>Makes a look from the parts <paramref name="fill"/> adds.</summary>
     /// <param name="width">How many units wide the screen is for a look drawn for one size and stretched; left out, units are WPF's.</param>
-    public static CompositionLook Look(CompositionStage stage, PixelRect bounds, double speed, Action<CompositionParts> fill, double? width = null)
+    /// <param name="once">Every round plays once and stays as it ends.</param>
+    public static CompositionLook Look(CompositionStage stage, PixelRect bounds, double speed, Action<CompositionParts> fill, double? width = null, bool once = false)
     {
         var look = new CompositionLook(stage.Compositor.CreateContainerVisual());
         try
         {
-            fill(new CompositionParts(stage, look, bounds, speed, width));
+            fill(new CompositionParts(stage, look, bounds, speed, width, once));
             return look;
         }
         catch
@@ -443,7 +446,10 @@ internal sealed class CompositionParts
     private void Forever(CompositionObject part, string property, double seconds, KeyFrameAnimation animation)
     {
         animation.Duration = TimeSpan.FromSeconds(seconds / _speed);
-        animation.IterationBehavior = AnimationIterationBehavior.Forever;
+        if (!_once) // it otherwise plays once and keeps its last value
+        {
+            animation.IterationBehavior = AnimationIterationBehavior.Forever;
+        }
         _look.Start(part, property, animation);
     }
 

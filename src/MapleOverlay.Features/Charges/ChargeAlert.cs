@@ -25,6 +25,7 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
     private bool _glowGame;
     private GlowStyle? _glowStyle;
     private int? _glowSpeed;
+    private bool _glowPlayOnce;
     private string _glowColor = AlertColor.DefaultGlow.ToHex();
     private int _fromPercent = 30;
     private int _toPercent = 100;
@@ -70,6 +71,9 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
         }
     }
 
+    /// <summary>Play the glow once, then hold the glow round the edge (only the styles that <see cref="GlowStyles.CanPlayOnce"/>).</summary>
+    public bool GlowPlayOnce { get => _glowPlayOnce; set => Set(ref _glowPlayOnce, value); }
+
     public string GlowColor
     {
         get => _glowColor;
@@ -97,6 +101,8 @@ public sealed class ChargeAlert : INotifyPropertyChanged, ISoundChoice, IGlowCol
     }
 
     double IGlowPreviewChoice.GlowIntensity => ToPercent / 100.0;
+
+    bool? IGlowPreviewChoice.GlowPlayOnce => GlowPlayOnce;
 
     int IGlowPreviewChoice.GlowSpeedPercent => GlowSpeed ?? AlertSettings.DefaultGlowSpeedPercent;
 

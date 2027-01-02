@@ -448,6 +448,36 @@ public class SkillSelectionTests
         Assert.Equal("#33B5FF", page.Skills[0].GlowColor);
     });
 
+    [Fact]
+    public void The_animation_row_is_there_only_for_a_style_that_can_play_once() => OnPage(2, page =>
+    {
+        page.Skills[0].Glow = true;
+        page.Open("Glow");
+        RadioButton Choice(string name) => All<RadioButton>(Named<StackPanel>(page.Detail, "GlowPanel")).Last(b => Equals(b.Content, name));
+        Assert.False(Choice("Play Once").IsVisible);
+
+        page.Skills[0].GlowStyle = GlowStyle.SpellCircle;
+        Rest();
+        Assert.True(Choice("Play Once").IsVisible);
+        Assert.True(Choice("Loop").IsChecked);
+
+        Choice("Play Once").IsChecked = true;
+        Assert.True(page.Skills[0].GlowPlayOnce);
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is { Length: > 0 } folder)
+        {
+            Rest(3500); // the preview has come to rest
+            var what = (FrameworkElement)page.Window.Content;
+            var picture = new RenderTargetBitmap((int)(what.ActualWidth * 2), (int)(what.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+            picture.Render(what);
+            using var file = File.Create(Path.Combine(folder, "play-once-page.png"));
+            new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } }.Save(file);
+        }
+
+        page.Skills[0].GlowStyle = GlowStyle.Orbit;
+        Rest();
+        Assert.False(Choice("Play Once").IsVisible);
+    });
+
     /// <summary>Opt-in (MAPLEOVERLAY_RENDER_DIR): the page with four skills selected, each tab, and the menu.</summary>
     [Fact]
     public void Pictures()

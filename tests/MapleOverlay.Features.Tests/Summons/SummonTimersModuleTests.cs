@@ -672,10 +672,12 @@ public class SummonTimersModuleTests
         summon.GlowIntensity = 0.4;
         summon.GlowStopFadeMilliseconds = 120;
         summon.GlowSpeedPercent = 150;
+        summon.GlowPlayOnce = true;
 
         Read(Janus, 10, 116);
 
         var tuning = Assert.Single(_alerts.GlowTunings);
+        Assert.True(tuning!.PlayOnce);
         Assert.Equal((0.4, 120, 150), (tuning!.Intensity, tuning.StopFadeMilliseconds, tuning.SpeedPercent));
     }
 
