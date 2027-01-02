@@ -90,14 +90,19 @@ public class GlowCostBenchmark(ITestOutputHelper output)
     public void Composition() => Run((flash, _) =>
     [
         new("nothing", () => () => { }) { Length = 2700 },
-        .. new[] { false, true }.SelectMany(composed => new[]
-        {
+        .. new[] { false, true }.SelectMany(composed => (Scene[])
+        [
             Blooms(flash, composed, "opening", repeat: false) with { Settle = 0, Length = 2700 },
             Blooms(flash, composed, "open", repeat: false) with { Settle = 3000 },
             Blooms(flash, composed, "repeating", repeat: true) with { Length = 3400 },
             Sand(flash, composed, "with its start") with { Settle = 0, Length = 2000 },
             Sand(flash, composed, "up") with { Length = 2500 },
-        }),
+            .. new[]
+            {
+                ScreenGlowPattern.Rain, ScreenGlowPattern.Embers, ScreenGlowPattern.Aurora, ScreenGlowPattern.SparkleEdge, ScreenGlowPattern.Scanline,
+                ScreenGlowPattern.PetalFall, ScreenGlowPattern.Fireflies, ScreenGlowPattern.Fireworks, ScreenGlowPattern.CinemaBars,
+            }.Select(p => Composable(flash, composed, p, p.ToString(), "up", repeat: true) with { Length = 2500 }),
+        ]),
     ]);
 
     private static Scene Sand(FlashService flash, bool composed, string part) => Composable(flash, composed, ScreenGlowPattern.Sandstorm, "Sandstorm", part, repeat: false);

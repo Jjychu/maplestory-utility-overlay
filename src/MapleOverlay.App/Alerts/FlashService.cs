@@ -396,7 +396,7 @@ internal sealed partial class FlashService : IFlashService
     internal static CompositionGlowWindow? Composed(
         PixelRect bounds, AlertColor color, ScreenGlowLook look, Func<CompositionStage, PixelRect, CompositionLook>? make = null)
     {
-        if (!UseComposition || (make ?? ScreenBorder.Composed(color, look.Pattern, look.Repeat, look.PatternSpeed, look.Corners)) is not { } build)
+        if (!UseComposition || (make ?? ScreenBorder.Composed(color, look.Pattern, look.Repeat, look.PatternSpeed, look.Corners, look.BarPercent)) is not { } build)
         {
             return null;
         }

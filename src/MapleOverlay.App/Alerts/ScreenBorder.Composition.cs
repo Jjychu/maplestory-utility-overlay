@@ -14,12 +14,16 @@ internal static partial class ScreenBorder
     /// <summary>
     /// How <paramref name="pattern"/> is made for <see cref="CompositionGlowWindow"/>, or null for one that only WPF draws.
     /// </summary>
-    public static Func<CompositionStage, PixelRect, CompositionLook>? Composed(AlertColor color, ScreenGlowPattern pattern, bool repeat, double speed, int corners) => pattern switch
+    public static Func<CompositionStage, PixelRect, CompositionLook>? Composed(AlertColor color, ScreenGlowPattern pattern, bool repeat, double speed, int corners, int? barPercent = null) => pattern switch
     {
         ScreenGlowPattern.CornerBlooms => (stage, bounds) => ComposedBlooms(stage, bounds, color, repeat, speed is > 0 and <= 4 ? speed : 1, corners),
         ScreenGlowPattern.Sandstorm => (stage, bounds) => Sketches.ComposedSand(stage, bounds, color, speed is > 0 and <= 4 ? speed : 1),
+        ScreenGlowPattern.Rain => Parts(speed, parts => ComposedRain(parts, color)),
         _ => null,
     };
+
+    private static Func<CompositionStage, PixelRect, CompositionLook> Parts(double speed, Action<CompositionParts> fill) =>
+        (stage, bounds) => CompositionParts.Look(stage, bounds, speed, fill);
 
     private static CompositionLook ComposedBlooms(CompositionStage stage, PixelRect bounds, AlertColor color, bool repeat, double speed, int corners)
     {

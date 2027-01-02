@@ -143,42 +143,39 @@ internal static partial class ScreenBorder
     /// Streaks of colour falling over the whole screen. The streaks are laid out once the size is known and each falls on its own animation, starting part way
     /// down so the screen is never empty.
     /// </summary>
-    private static Grid Rain(AlertColor color)
+    private static Grid Rain(AlertColor color) => Sized((canvas, width, height) =>
     {
-        var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
-        var root = new Grid { Children = { canvas } };
-        var pace = _pace;
-        root.SizeChanged += (_, _) =>
+        foreach (var (left, length, seconds, offset) in RainStreaks(width, height))
         {
-            _pace = pace;
-            AlertAnimations.Stop(canvas);
-            canvas.Children.Clear();
-            var random = new Random(7);
-            var width = root.ActualWidth;
-            var height = root.ActualHeight;
-            for (var i = 0; i < 70; i++)
+            var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 1));
+            var fall = new TranslateTransform();
+            var streak = new Rectangle { Width = 2, Height = length, Fill = brush, Opacity = 0.6, RenderTransform = fall };
+            Canvas.SetLeft(streak, left);
+            Canvas.SetTop(streak, 0);
+            canvas.Children.Add(streak);
+            var drop = new DoubleAnimation
             {
-                var x = random.NextDouble() * width;
-                var length = height * (0.06 + random.NextDouble() * 0.1);
-                var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 1));
-                var fall = new TranslateTransform();
-                var streak = new Rectangle { Width = 2, Height = length, Fill = brush, Opacity = 0.6, RenderTransform = fall };
-                Canvas.SetLeft(streak, x);
-                Canvas.SetTop(streak, 0);
-                canvas.Children.Add(streak);
-                var seconds = 1.1 + random.NextDouble() * 1.5;
-                var drop = new DoubleAnimation
-                {
-                    From = -length, To = height, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever,
-                    BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * seconds),
-                };
-                Timed(drop);
-                fall.BeginAnimation(TranslateTransform.YProperty, drop);
-            }
-        };
-        return root;
+                From = -length, To = height, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever,
+                BeginTime = TimeSpan.FromSeconds(-offset * seconds),
+            };
+            Timed(drop);
+            fall.BeginAnimation(TranslateTransform.YProperty, drop);
+        }
+    });
+
+    /// <summary>The streaks of Rain: where across, how long, how many seconds one fall takes and how much of it is behind it at the start (0 to 1).</summary>
+    private static IEnumerable<(double Left, double Length, double Seconds, double Offset)> RainStreaks(double width, double height)
+    {
+        var random = new Random(7);
+        for (var i = 0; i < 70; i++)
+        {
+            var left = random.NextDouble() * width;
+            var length = height * (0.06 + random.NextDouble() * 0.1);
+            var seconds = 1.1 + random.NextDouble() * 1.5;
+            yield return (left, length, seconds, random.NextDouble());
+        }
     }
 
     /// <summary>Sparks drifting up the screen.</summary>
