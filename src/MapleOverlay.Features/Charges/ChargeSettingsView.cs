@@ -430,6 +430,20 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
         static Button Action(string label) => new() { Content = label, Margin = new Thickness(0, 12, 8, 0) };
     }
 
+    /// <summary>On the tabs' line, outside both, as it holds the count itself back and not only its alerts.</summary>
+    private SettingRow BossRow(ChargeSkill skill)
+    {
+        var boss = new CheckBox { IsChecked = skill.BossFightsOnly };
+        boss.SetResourceReference(StyleProperty, "Switch");
+        System.Windows.Automation.AutomationProperties.SetName(boss, "Only in Boss Fights");
+        boss.Click += (_, _) => _module.SetBossFightsOnly(skill, boss.IsChecked == true);
+        return new SettingRow("Only in Boss Fights", boss)
+        {
+            BorderThickness = new Thickness(0),
+            ToolTip = "Outside boss fights the count is hidden and its alerts don't go off. What counts as a boss fight: App > Boss Fights.",
+        };
+    }
+
     /// <summary>The small button after the slot: picks another one.</summary>
     private Button SwapButton(ChargeSkill skill)
     {
@@ -489,11 +503,6 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
         var alert = skill.Alert;
         var page = new StackPanel();
 
-        var boss = new CheckBox { IsChecked = skill.BossFightsOnly };
-        boss.SetResourceReference(StyleProperty, "Switch");
-        System.Windows.Automation.AutomationProperties.SetName(boss, "Only in Boss Fights");
-        boss.Click += (_, _) => _module.SetBossFightsOnly(skill, boss.IsChecked == true);
-
         var on = new CheckBox { IsChecked = alert.BuildUp, ToolTip = "The glow starts faint and grows stronger as the count gets closer" };
         on.SetResourceReference(StyleProperty, "Switch");
         System.Windows.Automation.AutomationProperties.SetName(on, "Build Up");
@@ -549,7 +558,6 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
             Children =
             {
                 new SettingRow("Alert When the Count Reaches", Number(alert.At, n => alert.At = n)) { BorderThickness = new Thickness(0) },
-                new SettingRow("Only in Boss Fights", boss) { BorderThickness = new Thickness(0) },
                 Head(banner, "Banner", defaults), Head(sound, "Sound", null), soundOptions,
                 new SettingHeading("Damage Graph"),
                 new SettingRow("Each Use Takes 1 Off", ticksDown) { BorderThickness = new Thickness(0), ToolTip = "Each time the count goes down by 1 is logged as a use. Without this, the skill is not in the Damage Graph." },
@@ -630,7 +638,12 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
             tabs.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 22, 0), Children = { box, tab } });
             pages.Children.Add(content);
         }
-        var rail = new Border { Child = tabs, BorderThickness = new Thickness(0, 0, 0, 1) };
+        var boss = BossRow(skill);
+        boss.VerticalAlignment = VerticalAlignment.Center;
+        boss.Margin = new Thickness(0, 0, 0, 3); // level with the tabs' words, which have their underline below
+        DockPanel.SetDock(boss, Dock.Right);
+        var line = new DockPanel { LastChildFill = false, Children = { boss, tabs } };
+        var rail = new Border { Child = line, BorderThickness = new Thickness(0, 0, 0, 1) };
         rail.SetResourceReference(Border.BorderBrushProperty, "Theme.Line");
         page.Children.Add(rail);
         page.Children.Add(pages);
