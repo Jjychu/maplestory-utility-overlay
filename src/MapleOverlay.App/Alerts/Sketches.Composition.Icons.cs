@@ -20,18 +20,19 @@ internal static partial class Sketches
 
     /// <summary>The layers of a look, the lowest first, or null if it is drawn another way.</summary>
     /// <param name="reach">The margin round the cell, in cells.</param>
-    private static List<IconLayer>? IconLayers(GlowStyle style, Paint c, double reach) => style switch
+    /// <param name="once">Whether it ends on its ready glow (<see cref="GlowStyles.CanPlayOnce"/>) instead of fading to start over.</param>
+    private static List<IconLayer>? IconLayers(GlowStyle style, Paint c, double reach, bool once = false) => style switch
     {
         GlowStyle.BladeFlurry => FlurryLayers(c, reach),
         GlowStyle.ClashingSteel => ClashLayers(c),
-        GlowStyle.Vortex => VortexLayers(c),
-        GlowStyle.CollapsingStar => StarLayers(c),
-        GlowStyle.SpellCircle => SpellLayers(c),
+        GlowStyle.Vortex => VortexLayers(c, once),
+        GlowStyle.CollapsingStar => StarLayers(c, once),
+        GlowStyle.SpellCircle => SpellLayers(c, once),
         _ => null,
     };
 
     /// <summary>Makes an icon look of a cell this wide with this margin round it, or null if only WPF draws it.</summary>
-    public static Action<CompositionParts, double, double>? MovedIcon(GlowStyle style, AlertColor color)
+    public static Action<CompositionParts, double, double>? MovedIcon(GlowStyle style, AlertColor color, bool once = false)
     {
         var c = new Paint(color.R, color.G, color.B);
         if (IconLayers(style, c, 1) is null)
@@ -41,7 +42,7 @@ internal static partial class Sketches
         return (parts, s, m) =>
         {
             var pictures = new Dictionary<Action<DrawingContext>, Cut>();
-            foreach (var layer in IconLayers(style, c, m / s)!)
+            foreach (var layer in IconLayers(style, c, m / s, once)!)
             {
                 void InCell(DrawingContext x)
                 {
@@ -204,11 +205,22 @@ internal static partial class Sketches
 
     // ----- vortex -----
 
-    /// <summary>Streaks spiral in, then the icon lights up. A streak keeps its bend as it comes in: one picture that turns and shrinks.</summary>
-    private static List<IconLayer> VortexLayers(Paint c)
+    /// <summary>When the icon lights up if the look plays once, and the last moment of it then.</summary>
+    private const double VortexLit = 1.3, VortexEnd = 2.599;
+
+    /// <summary>
+    /// Streaks spiral in, then the icon lights up. A streak keeps its bend as it comes in: one picture that turns and shrinks.
+    /// If it plays <paramref name="once"/>, each streak comes in once, and the icon lights up as the last ones arrive.
+    /// </summary>
+    private static List<IconLayer> VortexLayers(Paint c, bool once)
     {
-        const double cycle = 1.3, round = 0.8, half = 0.6;
-        var layers = new List<IconLayer> { Glow(cycle, x => Halo(x, 1, 0.3, c, 0.9), t => (0.35 + 0.55 * Math.Exp(-t / cycle * 5)) / 0.9) };
+        const double beat = 1.3, round = 0.8, half = 0.6;
+        var cycle = once ? 2 * VortexLit : beat;
+        // How strong something is that flares up as the icon lights up and then dies down, before that and at its weakest 0.
+        Func<double, double> Flare(double pace) => t => once && t < VortexLit ? 0 : Math.Exp(-(once ? t - VortexLit : t) / beat * pace);
+        Func<double, int>? jumps = once ? t => t < VortexLit ? 0 : 1 : null;
+        var lit = Flare(5);
+        var layers = new List<IconLayer> { Glow(cycle, x => Halo(x, 1, 0.3, c, 0.9), t => (0.35 + 0.55 * lit(t)) / 0.9, jumps: jumps) };
         static double Far(double edge, double q) => edge * 0.5 + 0.3 + (1 - q) * 0.42;
         const double middle = 0.57; // about the mean of a square's edge
         Action<DrawingContext> streak = x =>
@@ -221,22 +233,26 @@ internal static partial class Sketches
         {
             var r = Rng(i + 3);
             double offset = r(), from = i / 16.0 * Tau + r() * 0.3;
-            layers.Add(new(streak, round, 0, round, t =>
+            Pose At(double f)
             {
-                var f = Wrap(t / round + offset, 1);
                 var angle = from + f * 2.1;
                 return Pose.Sized(0.5, 0.5, Far(SquareEdge(angle), f) / Far(middle, half), Math.Min(1, f / 0.3), Degrees(angle));
-            }, t => (int)Math.Floor(t / round + offset)));
+            }
+            var start = offset * (VortexLit - round);
+            layers.Add(once
+                ? new(streak, cycle, start, start + round, t => At((t - start) / round))
+                : new(streak, round, 0, round, t => At(Wrap(t / round + offset, 1)), t => (int)Math.Floor(t / round + offset)));
         }
         layers.Add(Glow(cycle, x => Ring(x, 1, c, 1, 0.06), _ => 1));
-        layers.Add(Glow(cycle, x => Ring(x, 1, c, 1, 0.11), t => Math.Exp(-t / cycle * 6)));
-        layers.Add(Glow(cycle, x => Flash(x, c, 0.55, 0.9), t => Math.Exp(-t / cycle * 11)));
+        layers.Add(Glow(cycle, x => Ring(x, 1, c, 1, 0.11), Flare(6), jumps: jumps));
+        layers.Add(Glow(cycle, x => Flash(x, c, 0.55, 0.9), Flare(11), jumps: jumps));
         return layers;
     }
 
     // ----- collapsing star and spell circle: they build up, then burst -----
 
-    private const double IconCycle = 3, IconBang = 2;
+    /// <summary><see cref="IconEnd"/> is the last moment of a round, just before the next one would begin.</summary>
+    private const double IconCycle = 3, IconBang = 2, IconEnd = IconCycle - 0.001;
 
     /// <summary>
     /// How far from the icon's middle the two looks may reach, in cells: the settings card's preview shows 1.12 and the glow's window 1.2, and what
@@ -247,10 +263,10 @@ internal static partial class Sketches
     private static void Edge(DrawingContext x, Paint c, double alpha, double reach = 0.04, double width = 0.05, double light = 0.3) =>
         x.DrawRoundedRectangle(null, Line(c[alpha, light], width), new Rect(-reach, -reach, 1 + 2 * reach, 1 + 2 * reach), 0.13, 0.13);
 
-    /// <summary>The ready glow: as strong as <paramref name="build"/> says (0 to 1) until the burst, which leaves it behind.</summary>
-    private static List<IconLayer> Ready(Paint c, Func<double, double> build)
+    /// <summary>The ready glow: as strong as <paramref name="build"/> says (0 to 1) until the burst, which leaves it behind: to fade, or to stay.</summary>
+    private static List<IconLayer> Ready(Paint c, Func<double, double> build, bool once)
     {
-        static double Left(double t) => 1 - Soft(0.75, 1, t - IconBang);
+        double Left(double t) => once ? 1 : 1 - Soft(0.75, 1, t - IconBang);
         static int Burst(double t) => t < IconBang ? 0 : 1;
         return
         [
@@ -300,14 +316,14 @@ internal static partial class Sketches
     }
 
     /// <summary>Specks of light are pulled in, as swirls of three, then it bursts in four rays.</summary>
-    private static List<IconLayer> StarLayers(Paint c)
+    private static List<IconLayer> StarLayers(Paint c, bool once)
     {
         const double bang = IconBang, life = 0.75, half = 0.6, start = 1.06;
         const int swirls = 13;
         var warm = Turn(c, 200);
         static double Hush(double t) => Soft(1.75, 1.95, t);
         static double Bright(double t) => 0.2 + 0.8 * t / bang * (1 - Hush(t) * 0.6);
-        var layers = Ready(c, t => t / bang * (1 - Hush(t) * 0.8));
+        var layers = Ready(c, t => t / bang * (1 - Hush(t) * 0.8), once);
         // The edge grows wider as it grows brighter: a thin one and a wide one over it.
         layers.Add(Glow(IconCycle, x => Edge(x, c, 1, 0.04, 0.03), Bright, 0, bang));
         layers.Add(Glow(IconCycle, x => Edge(x, c, 1, 0.04, 0.09), t => t / bang * Bright(t), 0, bang));
@@ -349,12 +365,12 @@ internal static partial class Sketches
     }
 
     /// <summary>A circle in ten pieces that light up in turn, each with its rune; it closes in, and the runes fly off.</summary>
-    private static List<IconLayer> SpellLayers(Paint c)
+    private static List<IconLayer> SpellLayers(Paint c, bool once)
     {
         const double bang = IconBang, radius = 1.02, flight = 1.01;
         const int runes = 10;
         static double Near(double t) => Soft(1.65, 1.95, t);
-        var layers = Ready(c, t => (0.15 + 0.45 * Clamp(t / 1.6) + 0.3 * Near(t)) / 0.75);
+        var layers = Ready(c, t => (0.15 + 0.45 * Clamp(t / 1.6) + 0.3 * Near(t)) / 0.75, once);
         void Written(DrawingContext x, int i, double far, double width, double size)
         {
             x.PushTransform(new RotateTransform(i * 36));

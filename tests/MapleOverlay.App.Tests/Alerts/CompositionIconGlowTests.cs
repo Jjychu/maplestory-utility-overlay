@@ -79,12 +79,85 @@ public class CompositionIconGlowTests
         }
     });
 
+    [Fact]
+    public void Only_a_style_with_an_end_that_plays_once_comes_to_rest() => StaThread.Run(() =>
+    {
+        var target = new ClientRect(400, 300, 56, 56);
+        foreach (var style in Moved)
+        foreach (var once in new[] { false, true })
+        {
+            var glow = GlowLayout.For(new PixelRect(0, 0, 1280, 720), target, style)!.Value;
+            var window = new CompositionGlowWindow(glow.Bounds, GlowVisuals.Composed(style, Gold, glow, target, once: once)!);
+            Assert.True(window.GoesOn == !(once && GlowStyles.CanPlayOnce(style)), $"{style}, once: {once}");
+            window.Close();
+        }
+    });
+
+    /// <summary>What the preview and the fallback hold: the glow round the edge at full strength, and nothing else of the burst.</summary>
+    [Theory]
+    [InlineData(GlowStyle.SpellCircle)]
+    [InlineData(GlowStyle.CollapsingStar)]
+    public void A_look_that_plays_once_ends_on_the_ready_glow(GlowStyle style) => StaThread.Run(() =>
+    {
+        const int cell = 40, margin = 20, side = cell + 2 * margin;
+        byte[] At(double t, bool once)
+        {
+            var visual = new DrawingVisual();
+            using (var x = visual.RenderOpen())
+            {
+                Sketches.DrawIcon(x, style, Gold, cell, margin, t, once);
+            }
+            var picture = new RenderTargetBitmap(side, side, 96, 96, PixelFormats.Pbgra32);
+            picture.Render(visual);
+            var pixels = new byte[side * side * 4];
+            picture.CopyPixels(pixels, side * 4, 0);
+            return pixels;
+        }
+        int Ring(byte[] pixels) => pixels[((margin - 2) * side + side / 2) * 4 + 3];
+        Assert.True(Ring(At(2.999, true)) > 200);
+        Assert.True(Ring(At(2.999, false)) < 20); // the loop has faded, to start over
+        Assert.Equal(At(2.8, true), At(2.999, true));
+    });
+
+    /// <summary>What is held has to be something to see, and the same as a moment before: nothing is cut off half way.</summary>
+    [Theory]
+    [InlineData(GlowStyle.FrozenOver)]
+    [InlineData(GlowStyle.ChaosBurst)]
+    [InlineData(GlowStyle.InkCircle)]
+    [InlineData(GlowStyle.Vortex)]
+    public void A_look_that_plays_once_is_at_rest_when_it_holds(GlowStyle style) => StaThread.Run(() =>
+    {
+        const int cell = 40, margin = 24, side = cell + 2 * margin;
+        byte[] At(double t)
+        {
+            var visual = new DrawingVisual();
+            using (var x = visual.RenderOpen())
+            {
+                Sketches.DrawIcon(x, style, Gold, cell, margin, t, once: true);
+            }
+            var picture = new RenderTargetBitmap(side, side, 96, 96, PixelFormats.Pbgra32);
+            picture.Render(visual);
+            var pixels = new byte[side * side * 4];
+            picture.CopyPixels(pixels, side * 4, 0);
+            return pixels;
+        }
+        var (before, held) = (At(Sketches.LastMoment(style) - 0.1), At(Sketches.LastMoment(style)));
+        Assert.True(held.Where((_, i) => i % 4 == 3).Count(a => a > 150) > 60);
+        Assert.True(before.Zip(held, (a, b) => Math.Abs(a - b)).Max() <= 8, $"{before.Zip(held, (a, b) => Math.Abs(a - b)).Max()} apart");
+    });
+
+    /// <summary>Opt-in, as <see cref="Pictures"/>: the styles that can play once, doing so. From 3.3 s on they have to look the same.</summary>
+    [Fact]
+    public void Play_once_pictures() => Save([.. GlowStyles.All.Select(s => s.Style).Where(s => GlowStyles.CanPlayOnce(s))], once: true);
+
     /// <summary>
     /// Opt-in (MAPLEOVERLAY_RENDER_DIR): shows every style round an icon in the corner of the primary screen for about 6 s, by WPF in
     /// one row and by Windows in the row under it, and saves what the screen shows, twice as large.
     /// </summary>
     [Fact]
-    public void Pictures()
+    public void Pictures() => Save(Moved, once: false);
+
+    private static void Save(GlowStyle[] styles, bool once)
     {
         if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)
         {
@@ -93,7 +166,7 @@ public class CompositionIconGlowTests
         StaThread.Run(() =>
         {
             const int columns = 8, apart = 150, cell = 56, inset = (apart - cell) / 2;
-            var rows = (Moved.Length + columns - 1) / columns * 2;
+            var rows = (styles.Length + columns - 1) / columns * 2;
             var place = new PixelRect(0, 0, columns * apart, rows * apart);
             var canvas = new Canvas();
             var behind = new AlertWindow { Background = new SolidColorBrush(Color.FromRgb(20, 30, 50)), Content = canvas };
@@ -102,7 +175,7 @@ public class CompositionIconGlowTests
             behind.PlaceInPixels(place);
             var scale = behind.PixelScale;
             var windows = new List<IGlowWindow>();
-            for (var i = 0; i < Moved.Length; i++)
+            for (var i = 0; i < styles.Length; i++)
             foreach (var composed in new[] { false, true })
             {
                 var target = new ClientRect(i % columns * apart + inset, (i / columns * 2 + (composed ? 1 : 0)) * apart + inset, cell, cell);
@@ -110,14 +183,17 @@ public class CompositionIconGlowTests
                 Canvas.SetLeft(icon, target.X / scale);
                 Canvas.SetTop(icon, target.Y / scale);
                 canvas.Children.Add(icon);
-                var glow = GlowLayout.For(place, target, Moved[i])!.Value;
+                var glow = GlowLayout.For(place, target, styles[i])!.Value;
                 if (composed)
                 {
-                    windows.Add(new CompositionGlowWindow(glow.Bounds, GlowVisuals.Composed(Moved[i], Gold, glow, target)!));
+                    if (GlowVisuals.Composed(styles[i], Gold, glow, target, once: once) is { } moved) // else WPF draws it in game too
+                    {
+                        windows.Add(new CompositionGlowWindow(glow.Bounds, moved));
+                    }
                 }
                 else
                 {
-                    var live = new LiveGlowWindow { Content = FlashService.BuildVisual(Moved[i], Gold, glow, target, scale) };
+                    var live = new LiveGlowWindow { Content = FlashService.BuildVisual(styles[i], Gold, glow, target, scale, once: once) };
                     live.PlaceInPixels(glow.Bounds);
                     live.Show();
                     live.PlaceInPixels(glow.Bounds);
@@ -133,7 +209,7 @@ public class CompositionIconGlowTests
             {
                 CompositionGlowWindowTests.Wait((int)Math.Max(1, moment - clock.ElapsedMilliseconds));
                 var shot = new TransformedBitmap(CompositionGlowWindowTests.Shot(place), new ScaleTransform(1.6, 1.6));
-                using var file = File.Create(Path.Combine(folder, $"icons-{moment}.png"));
+                using var file = File.Create(Path.Combine(folder, $"{(once ? "once" : "icons")}-{moment}.png"));
                 var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(shot) } };
                 png.Save(file);
             }

@@ -687,7 +687,7 @@ internal sealed class GlowPreview : Canvas
     private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(IGlowPreviewChoice.GlowStyle) or nameof(IGlowPreviewChoice.GlowColor)
-            or nameof(IGlowPreviewChoice.GlowIntensity))
+            or nameof(IGlowPreviewChoice.GlowIntensity) or nameof(IGlowPreviewChoice.GlowPlayOnce))
         {
             Redraw();
         }
@@ -702,10 +702,10 @@ internal sealed class GlowPreview : Canvas
         _speedRedraw.Cancel();
         Draw(
         this, _choice.GlowStyle ?? Core.Alerts.GlowStyle.SoftGlow,
-        AlertColor.ParseOr(_choice.GlowColor, AlertColor.DefaultGlow), _choice.GlowIntensity, _choice.GlowSpeedPercent / 100.0);
+        AlertColor.ParseOr(_choice.GlowColor, AlertColor.DefaultGlow), _choice.GlowIntensity, _choice.GlowSpeedPercent / 100.0, _choice.GlowPlayOnce == true);
     }
 
-    internal static void Draw(Canvas canvas, GlowStyle style, AlertColor color, double intensity, double speed = 1)
+    internal static void Draw(Canvas canvas, GlowStyle style, AlertColor color, double intensity, double speed = 1, bool once = false)
     {
         AlertAnimations.Stop(canvas);
         canvas.Children.Clear();
@@ -729,7 +729,7 @@ internal sealed class GlowPreview : Canvas
             Width = glow.Bounds.Width,
             Height = glow.Bounds.Height,
             Opacity = intensity,
-            Children = { FlashService.BuildVisual(style, color, glow with { Detail = VisualTreeHelper.GetDpi(canvas).DpiScaleX }, cell, 1, speed) },
+            Children = { FlashService.BuildVisual(style, color, glow with { Detail = VisualTreeHelper.GetDpi(canvas).DpiScaleX }, cell, 1, speed, once) },
         };
         Canvas.SetLeft(visual, glow.Bounds.X);
         Canvas.SetTop(visual, glow.Bounds.Y);

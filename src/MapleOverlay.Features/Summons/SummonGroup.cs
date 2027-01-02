@@ -27,6 +27,7 @@ internal sealed class SummonGroup : ISoundChoice, IGlowColorChoice, IMixedValues
         [nameof(GlowColor)] = s => s.GlowColor,
         [nameof(GlowStyleChoice)] = s => s.GlowStyleChoice,
         [nameof(GlowSpeedPercent)] = s => s.GlowSpeedPercent,
+        [nameof(GlowPlayOnce)] = s => s.GlowPlayOnce,
         [nameof(GlowIntensity)] = s => s.GlowIntensity,
         [nameof(GlowSeconds)] = s => s.GlowSeconds,
         [nameof(GlowStopFadeMilliseconds)] = s => s.GlowStopFadeMilliseconds,
@@ -128,6 +129,11 @@ internal sealed class SummonGroup : ISoundChoice, IGlowColorChoice, IMixedValues
 
     public int GlowSpeedPercent { get => First.GlowSpeedPercent; set => Edit(s => s.GlowSpeedPercent = value); }
 
+    public bool? GlowPlayOnce { get => Same(s => s.GlowPlayOnce); set => Write(value, (s, on) => s.GlowPlayOnce = on); }
+
+    /// <summary>At least one of them has a style that can play once.</summary>
+    public bool OffersGlowPlayOnce => Summons.Any(s => s.OffersGlowPlayOnce);
+
     public double GlowIntensity { get => First.GlowIntensity; set => Edit(s => s.GlowIntensity = value); }
 
     public double GlowSeconds { get => First.GlowSeconds; set => Edit(s => s.GlowSeconds = value); }
@@ -197,7 +203,7 @@ internal sealed class SummonGroup : ISoundChoice, IGlowColorChoice, IMixedValues
 
     private void Tell()
     {
-        foreach (var name in Readers.Keys)
+        foreach (var name in Readers.Keys.Append(nameof(OffersGlowPlayOnce)))
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

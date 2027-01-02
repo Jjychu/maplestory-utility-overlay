@@ -406,9 +406,9 @@ internal sealed partial class FlashService : IFlashService
     }
 
     /// <summary>A glow round an icon: moved by Windows if its look can be, else a still picture or drawn by WPF.</summary>
-    private static IGlowWindow OpenIcon(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double speed, int? stopFade) =>
-        Composed(glow.Bounds, GlowVisuals.Composed(style, color, glow, target, speed), stopFade)
-        ?? Open(glow.Bounds, IsStill(style), scale => BuildVisual(style, color, glow, target, scale, speed), stopFade);
+    private static IGlowWindow OpenIcon(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double speed, bool once, int? stopFade) =>
+        Composed(glow.Bounds, GlowVisuals.Composed(style, color, glow, target, speed, once), stopFade)
+        ?? Open(glow.Bounds, IsStill(style), scale => BuildVisual(style, color, glow, target, scale, speed, once), stopFade);
 
     private static CompositionGlowWindow? Composed(PixelRect bounds, Func<CompositionStage, PixelRect, CompositionLook>? build, int? stopFade, bool choppy = false)
     {
@@ -573,7 +573,7 @@ internal sealed partial class FlashService : IFlashService
         }
 
         var speed = (tuning?.SpeedPercent ?? current.GlowSpeedPercent) / 100.0;
-        var window = OpenIcon(style, color, glow, target, speed, tuning?.StopFadeMilliseconds);
+        var window = OpenIcon(style, color, glow, target, speed, tuning?.PlayOnce == true, tuning?.StopFadeMilliseconds);
         Track(window, b => GlowLayout.For(b, target, style)?.Bounds);
         if (layered && skillId is not null)
         {
@@ -627,26 +627,27 @@ internal sealed partial class FlashService : IFlashService
     internal static bool IsStill(GlowStyle style) => style == GlowStyle.SoftGlow;
 
     /// <summary>One glow's look in <paramref name="style"/>, without its fade; also the settings card's preview.</summary>
-    internal static FrameworkElement BuildVisual(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1) => style switch
+    /// <param name="once">Play once, then hold, if the style can (<see cref="GlowStyles.CanPlayOnce"/>).</param>
+    internal static FrameworkElement BuildVisual(GlowStyle style, AlertColor color, GlowGeometry glow, ClientRect target, double scale, double speed = 1, bool once = false) => style switch
     {
-        GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale, speed),
+        GlowStyle.Radiate => GlowVisuals.BuildRadiate(color, glow, target, scale, speed, once),
         GlowStyle.RadiateSquarePulse => GlowVisuals.BuildRadiateSquarePulse(color, glow, target, scale, speed),
         GlowStyle.Orbit => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 1, speed: speed),
         GlowStyle.OrbitTwin => GlowVisuals.BuildOrbit(color, glow, target, scale, spots: 2, speed: speed),
-        GlowStyle.LockOn => GlowVisuals.BuildLockOn(color, glow, target, scale, speed),
-        GlowStyle.ShineSweep => GlowVisuals.BuildShineSweep(color, glow, target, scale, speed),
-        GlowStyle.ThinRipples => GlowVisuals.BuildThinRipples(color, glow, target, scale, speed),
+        GlowStyle.LockOn => GlowVisuals.BuildLockOn(color, glow, target, scale, speed, once),
+        GlowStyle.ShineSweep => GlowVisuals.BuildShineSweep(color, glow, target, scale, speed, once),
+        GlowStyle.ThinRipples => GlowVisuals.BuildThinRipples(color, glow, target, scale, speed, once),
         GlowStyle.Sparkle => GlowVisuals.BuildSparkle(color, glow, target, scale, speed),
         GlowStyle.RadarSweep => GlowVisuals.BuildRadarSweep(color, glow, target, scale, speed),
         GlowStyle.ScanLine => GlowVisuals.BuildScanLine(color, glow, target, scale, speed),
         GlowStyle.NeonFlicker => GlowVisuals.BuildNeonFlicker(color, glow, target, scale, speed),
-        GlowStyle.ConfettiBurst => GlowVisuals.BuildConfettiBurst(color, glow, target, scale, speed),
+        GlowStyle.ConfettiBurst => GlowVisuals.BuildConfettiBurst(color, glow, target, scale, speed, once),
         GlowStyle.FallingPetals => GlowVisuals.BuildFallingPetals(color, glow, target, scale, speed),
         GlowStyle.Butterfly => GlowVisuals.BuildButterfly(color, glow, target, scale, speed),
         GlowStyle.BladeCuts or GlowStyle.Constellation or GlowStyle.ConstellationDrift or GlowStyle.BladeFlurry or GlowStyle.SpeedLines
             or GlowStyle.FrozenOver or GlowStyle.ClashingSteel or GlowStyle.Vortex or GlowStyle.ChaosBurst or GlowStyle.InkCircle
             or GlowStyle.CollapsingStar or GlowStyle.SpellCircle
-            => Sketches.Icon(style, color, target.Width / scale, glow.Spread / scale, speed),
+            => Sketches.Icon(style, color, target.Width / scale, glow.Spread / scale, speed, once),
         _ => BuildGlow(color, glow, scale),
     };
 

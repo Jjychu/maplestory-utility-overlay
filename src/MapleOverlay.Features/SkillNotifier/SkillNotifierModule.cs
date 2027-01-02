@@ -702,7 +702,7 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         if (CellOf(skill) is { } cell)
         {
             alerts.Flash.Flash(cell, early.Color, early.GlowStyle, skill.Id, null,
-                new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds, early.GlowSpeedPercent));
+                new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds, early.GlowSpeedPercent, early.GlowPlayOnce));
         }
     }
 
@@ -984,7 +984,7 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
                     // The warning has its own look. With "keep going", its glow is one glow with the ready one: it lasts
                     // the time left plus the ready glow's length, and the ready alert leaves it running (see Alert).
                     var early = skill.EarlyLook ?? skill;
-                    var tuning = new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds, early.GlowSpeedPercent);
+                    var tuning = new GlowTuning(early.GlowMilliseconds, early.GlowIntensity, early.GlowStopFadeMilliseconds, early.GlowSpeedPercent, early.GlowPlayOnce);
                     var glowLength = TimeSpan.FromMilliseconds(early.GlowMilliseconds);
                     if (skill.GlowWithEarly != ReadyWithEarly.Replace)
                     {
@@ -1164,7 +1164,7 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
     /// <summary>The skill's own glow length, strength, fade and speed (null: the Alerts page's).</summary>
     private static GlowTuning? TuningOf(WatchedSkill skill) =>
         skill.HasOwnGlow
-            ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds, skill.GlowSpeedPercent)
+            ? new GlowTuning(skill.GlowMilliseconds, skill.GlowIntensity, skill.GlowStopFadeMilliseconds, skill.GlowSpeedPercent, skill.GlowPlayOnce)
             : null;
 
     private void StopGlow(string skillId)
