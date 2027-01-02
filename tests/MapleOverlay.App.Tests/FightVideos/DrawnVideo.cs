@@ -13,6 +13,7 @@ internal sealed class DrawnVideo : IVideoSource, IDisposable
 
     private readonly TemplateImage _scene;
     private readonly List<(double From, int X, int Y, TemplateImage Picture)> _parts = [];
+    private readonly Dictionary<int, byte[]> _drawn = []; // by how many parts show: kept, as enlarging one is slow
     private TimeSpan _at;
 
     public DrawnVideo(double seconds, string scene = BossBar)
@@ -36,11 +37,17 @@ internal sealed class DrawnVideo : IVideoSource, IDisposable
     public bool IsClosed { get; private set; }
 
     /// <summary>Draws a picture over the scene from a moment on.</summary>
-    public DrawnVideo Put(double from, int x, int y, string file)
+    public DrawnVideo Put(double from, int x, int y, string file) => Put(from, x, y, Load(file));
+
+    public DrawnVideo Put(double from, int x, int y, TemplateImage picture)
     {
-        _parts.Add((from, x, y, Load(file)));
+        _parts.Add((from, x, y, picture));
+        _drawn.Clear();
         return this;
     }
+
+    /// <summary>A part of the scene itself.</summary>
+    public TemplateImage Part(PixelRect box) => _scene.Crop(box);
 
     /// <summary>The Battle Analysis panel, with a new total every <paramref name="every"/> seconds.</summary>
     public DrawnVideo WithDamage(double every = 1)
@@ -80,7 +87,11 @@ internal sealed class DrawnVideo : IVideoSource, IDisposable
             var count = _parts.Count(p => p.From <= _at.TotalSeconds);
             if (drawn is null || count != shown)
             {
-                (drawn, shown) = (Draw(_at.TotalSeconds), count);
+                if (!_drawn.TryGetValue(count, out drawn))
+                {
+                    _drawn[count] = drawn = Draw(_at.TotalSeconds);
+                }
+                shown = count;
             }
             Shown?.Invoke(_at);
             if (!picture(new VideoPicture(drawn, Width, Height, 0, 0, Width, Height, _at, false, false)))

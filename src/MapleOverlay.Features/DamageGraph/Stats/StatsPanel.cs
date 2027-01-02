@@ -414,7 +414,7 @@ internal sealed partial class StatsPanel : Border
     {
         // Another fight may not have it: the choice stays.
         var here = chosen is null || ids.Contains(chosen);
-        List<StatsPick> picks = [new(null, "Not chosen", null), .. (here ? ids : [.. ids, chosen!]).Select(id => new StatsPick(id, _looks.Name(id, _page!.Fight), _looks.Picture(id)))];
+        List<StatsPick> picks = [new(null, "Not chosen", null), .. (here ? ids : [.. ids, chosen!]).Select(id => new StatsPick(id, _looks.Name(id, _page!.Fight), _looks.Picture(id, _page!.Fight)))];
         if (box.ItemsSource is not List<StatsPick> now || !now.SequenceEqual(picks))
         {
             box.ItemsSource = picks;

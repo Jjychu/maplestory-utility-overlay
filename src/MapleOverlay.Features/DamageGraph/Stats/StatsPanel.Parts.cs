@@ -93,7 +93,7 @@ internal sealed partial class StatsPanel
     // The box has the buffs of the whole fight, so that it stays the same in a section.
     private void FillFocus(StatsPage page)
     {
-        List<StatsPick> picks = [.. page.Whole.Buffs.Select(b => new StatsPick(b.Id, _looks.Name(b.Id, page.Fight), _looks.Picture(b.Id)))];
+        List<StatsPick> picks = [.. page.Whole.Buffs.Select(b => new StatsPick(b.Id, _looks.Name(b.Id, page.Fight), _looks.Picture(b.Id, page.Fight)))];
         _focus.Visibility = picks.Count > 0 && !page.IsNothing ? Visibility.Visible : Visibility.Collapsed;
         if (picks.Count == 0)
         {
@@ -140,7 +140,7 @@ internal sealed partial class StatsPanel
         var name = _looks.Name(id, _page!.Fight);
         var used = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 3), Background = Brushes.Transparent, ToolTip = $"{name}, used {(uses == 1 ? "once" : $"{uses} times")}{(skips > 0 ? $", {skips} from skips" : "")}" };
         AutomationProperties.SetName(used, (string)used.ToolTip);
-        used.Children.Add(_looks.Picture(id) is { } picture
+        used.Children.Add(_looks.Picture(id, _page!.Fight) is { } picture
             ? new Image { Source = picture, Width = 20, Height = 20, Margin = new Thickness(0, 0, 4, 0) }
             : new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
         used.Children.Add(Text($"×{uses}")); // pointing at it tells of the skips

@@ -837,7 +837,7 @@ public class FightGraphWindowTests
 
         public string Name(string? id, SavedFight fight) => id ?? "Bind";
 
-        public ImageSource? Picture(string? id) => _same;
+        public ImageSource? Picture(string? id, SavedFight fight) => _same;
     }
 
     [Fact]
@@ -1396,6 +1396,33 @@ public class FightGraphWindowTests
         window.Pane.PickSection(null);
         Press(All<Button>(stats).Single(b => Name(b) == "Normal")); // without the time outside of bursts
         Assert.Equal((10, 20), (stats.Page.Stats.Length, stats.Page.Scope.WithoutDamage));
+        window.Close();
+    });
+
+    [Fact]
+    public void A_ring_under_another_id_than_the_chosen_one_is_counted_and_the_choice_stays() => StaThread.Run(() =>
+    {
+        const string Video = "damage-graph-buff-video-ring";
+        var fight = InventedFights.ThreePhases();
+        fight = fight with
+        {
+            Marks = [.. fight.Marks.Append(new(20, FightMarkTypes.BuffAppeared, Video)).Append(new(34, FightMarkTypes.BuffDisappeared, Video)).OrderBy(m => m.Seconds)],
+            Names = new Dictionary<string, string>(fight.Names) { [Video] = "Ring of Restraint" },
+        };
+        var options = new GraphOptions { Stats = { [""] = new StatChoices { Origin = "origin-in-play", Ror = "ring-in-play" } } };
+        var window = Open(new Store { ["1"] = fight }, options, _ => { });
+        Arrange(window);
+        window.Pane.ShowStats(true);
+        Arrange(window);
+        Press(All<Button>(window.Pane.StatsShown!).Single(b => Name(b) == "Stats Settings"));
+        var ring = All<ComboBox>(window).Single(b => Name(b) == "Ring of Restraint");
+        var origin = All<ComboBox>(window).Single(b => Name(b) == "Origin Skill");
+        Assert.Equal(Video, ((StatsPick)ring.SelectedItem).Id);
+
+        origin.SelectedIndex = origin.Items.Count - 1; // another choice leaves the ring of play as it is
+
+        Assert.Equal((((StatsPick)origin.SelectedItem).Id, "ring-in-play"), (options.Stats[""].Origin, options.Stats[""].Ror));
+        Assert.Equal(Video, ((StatsPick)ring.SelectedItem).Id);
         window.Close();
     });
 

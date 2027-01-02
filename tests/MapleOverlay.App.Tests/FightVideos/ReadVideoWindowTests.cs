@@ -37,33 +37,54 @@ public class ReadVideoWindowTests
     });
 
     [Fact]
-    public void Slots_are_picked_from_a_picture_of_the_video() => StaThread.Run(() =>
+    public void Slots_are_picked_from_any_moment_of_the_video() => StaThread.Run(() =>
     {
         var window = Window(_ => new DrawnVideo(4).WithDamage());
-        VideoSlots? shown = null;
-        SlotPickRequest? asked = null;
-        window.PickSlot = (request, slots) =>
+        var (prompts, began) = (new List<string>(), new List<double>());
+        window.SetUp = setup =>
         {
-            (asked, shown) = (request, slots);
-            var slot = new QuickslotSlot(0, request.Taken.Count);
-            return new PickedSlot(slot, slots.Pictures[slot]);
+            Finish(setup.Showing);
+            prompts.Add(setup.Prompt);
+            began.Add(setup.At.TotalSeconds);
+            setup.Fine.Value = 3; // to a cleaner picture
+            if (prompts.Count == 1)
+            {
+                setup.Press(935, 655);
+            }
+            else
+            {
+                setup.DrawArea(new PixelRect(840, 0, 440, 180));
+                setup.BoxRing();
+                setup.Press(1241, 93);
+                Finish(setup.Showing);
+                setup.UseIcon();
+            }
+            Finish(setup.Showing);
+            setup.Close();
+            return setup.Setup;
         };
         window.SlotsChoice.IsChecked = true;
         Assert.All(window.SlotButtons, b => Assert.False(b.IsEnabled)); // no video yet
         Finish(window.UseAsync("a.mp4"));
         Assert.False(window.Start.IsEnabled); // none picked
 
-        window.SlotButtons[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Wait(() => asked is not null && window.Start.IsEnabled);
-        Assert.Equal((15, 30), (shown!.Columns, shown.Pictures.Count));
-        Assert.Empty(asked!.Taken);
+        Click(0);
+        Wait(() => window.Start.IsEnabled);
+        Click(4);
+        Wait(() => prompts.Count == 2 && window.SlotButtons[4].Content is System.Windows.Controls.Image);
 
-        window.SlotButtons[2].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.Equal([new QuickslotSlot(0, 0)], asked.Taken);
+        Assert.Equal(["Click the Slot of \"Burst\" Below", "Drag a Box Around Your Buffs"], prompts);
+        Assert.Equal([2, 3], began); // it goes on where it was left
+        Assert.IsType<System.Windows.Controls.Image>(window.SlotButtons[0].Content);
+        Assert.Equal("+", window.SlotButtons[1].Content);
+        Finish(window.ReadAsync());
+        Assert.NotEmpty(Assert.Single(_kept).Damage);
 
         Finish(window.UseAsync("b.mp4")); // another video may have another bar
         Assert.False(window.Start.IsEnabled);
         window.Close();
+
+        void Click(int which) => window.SlotButtons[which].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
     });
 
     [Fact]
