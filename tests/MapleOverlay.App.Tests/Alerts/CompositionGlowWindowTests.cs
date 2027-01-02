@@ -26,6 +26,8 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     private static readonly ScreenGlowPattern[] Moved =
     [
         ScreenGlowPattern.Rain,
+        ScreenGlowPattern.Embers,
+        ScreenGlowPattern.PetalFall,
         ScreenGlowPattern.CornerBlooms,
         ScreenGlowPattern.Sandstorm,
     ];

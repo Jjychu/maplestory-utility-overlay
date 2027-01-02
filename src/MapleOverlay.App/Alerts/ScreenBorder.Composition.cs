@@ -16,9 +16,11 @@ internal static partial class ScreenBorder
     /// </summary>
     public static Func<CompositionStage, PixelRect, CompositionLook>? Composed(AlertColor color, ScreenGlowPattern pattern, bool repeat, double speed, int corners, int? barPercent = null) => pattern switch
     {
+        ScreenGlowPattern.Rain => Parts(speed, parts => ComposedRain(parts, color)),
+        ScreenGlowPattern.Embers => Parts(speed, parts => ComposedEmbers(parts, color)),
+        ScreenGlowPattern.PetalFall => Parts(speed, parts => ComposedPetals(parts, color)),
         ScreenGlowPattern.CornerBlooms => (stage, bounds) => ComposedBlooms(stage, bounds, color, repeat, speed is > 0 and <= 4 ? speed : 1, corners),
         ScreenGlowPattern.Sandstorm => (stage, bounds) => Sketches.ComposedSand(stage, bounds, color, speed is > 0 and <= 4 ? speed : 1),
-        ScreenGlowPattern.Rain => Parts(speed, parts => ComposedRain(parts, color)),
         _ => null,
     };
 

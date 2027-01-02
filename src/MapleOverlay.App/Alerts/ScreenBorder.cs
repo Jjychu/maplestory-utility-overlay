@@ -197,17 +197,14 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(5);
-            for (var i = 0; i < EmberCount; i++)
+            foreach (var (size, seconds, left, offset) in EmberSparks(width))
             {
-                var size = EmberMinSize + random.NextDouble() * EmberSizeRange;
-                var seconds = (3.2 + random.NextDouble() * 3.2);
                 var rise = new TranslateTransform();
                 var ember = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(spark), RenderTransform = rise, Opacity = 0 };
-                Canvas.SetLeft(ember, random.NextDouble() * width);
+                Canvas.SetLeft(ember, left);
                 Canvas.SetTop(ember, height);
                 canvas.Children.Add(ember);
-                var begin = TimeSpan.FromSeconds(-random.NextDouble() * seconds);
+                var begin = TimeSpan.FromSeconds(-offset * seconds);
                 var up = new DoubleAnimation { From = 0, To = -height * 0.85, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
                 Timed(up);
                 rise.BeginAnimation(TranslateTransform.YProperty, up);
@@ -220,6 +217,19 @@ internal static partial class ScreenBorder
             }
         };
         return root;
+    }
+
+    /// <summary>The sparks of Embers: how big, how many seconds one rise takes, where across and how much of the rise is behind it at the start (0 to 1).</summary>
+    private static IEnumerable<(double Size, double Seconds, double Left, double Offset)> EmberSparks(double width)
+    {
+        var random = new Random(5);
+        for (var i = 0; i < EmberCount; i++)
+        {
+            var size = EmberMinSize + random.NextDouble() * EmberSizeRange;
+            var seconds = 3.2 + random.NextDouble() * 3.2;
+            var left = random.NextDouble() * width;
+            yield return (size, seconds, left, random.NextDouble());
+        }
     }
 
     /// <summary>The smallest a spark of the Embers pattern is, in pixels, and how much bigger the biggest can be.</summary>
@@ -369,20 +379,16 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(17);
-            for (var i = 0; i < ScreenPetalCount; i++)
+            foreach (var (x, lean, size, seconds, offset) in DriftingPetals(width, height))
             {
-                var left = i % 2 == 0;
-                var x = random.NextDouble() * width;
-                var lean = (left ? 1 : -1) * width * 0.04;
-                var petal = GlowVisuals.Petal(c, height * (0.012 + 0.014 * random.NextDouble()));
+                var petal = GlowVisuals.Petal(c, size);
                 var spin = new RotateTransform();
                 var move = new TranslateTransform();
                 petal.RenderTransform = new TransformGroup { Children = { spin, move } };
                 petal.Opacity = 0;
                 canvas.Children.Add(petal);
-                var period = TimeSpan.FromSeconds(3 + random.NextDouble() * 2.5);
-                var begin = -period * random.NextDouble();
+                var period = TimeSpan.FromSeconds(seconds);
+                var begin = -period * offset;
                 void Animate(IAnimatable on, DependencyProperty property, Func<double, double> value)
                 {
                     var animation = GlowVisuals.Sampled(period, 40, t => value(t / period), begin);
@@ -396,6 +402,24 @@ internal static partial class ScreenBorder
             }
         };
         return root;
+    }
+
+    /// <summary>
+    /// The petals of PetalFall: where across it starts, how far it leans on the way, how big, how many seconds one fall takes and how much of it is behind
+    /// it at the start (0 to 1).
+    /// </summary>
+    private static IEnumerable<(double X, double Lean, double Size, double Seconds, double Offset)> DriftingPetals(double width, double height)
+    {
+        var random = new Random(17);
+        for (var i = 0; i < ScreenPetalCount; i++)
+        {
+            var left = i % 2 == 0;
+            var x = random.NextDouble() * width;
+            var lean = (left ? 1 : -1) * width * 0.04;
+            var size = height * (0.012 + 0.014 * random.NextDouble());
+            var seconds = 3 + random.NextDouble() * 2.5;
+            yield return (x, lean, size, seconds, random.NextDouble());
+        }
     }
 
     /// <summary>A canvas that <paramref name="fill"/> lays out once the screen's size is known (and again if it changes).</summary>
