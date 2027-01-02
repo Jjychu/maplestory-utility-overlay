@@ -155,6 +155,114 @@ public class BurstStartEndTests
         Assert.Equal(burst, IsOn(module, 5));
     }
 
+    private void BurstNumber(SkillNotifierModule module, double left, double after) =>
+        Publish(new CooldownRead(module.Settings.BurstReady.Id, TimeSpan.FromSeconds(left), After(after)));
+
+    /// <summary>A mini burst used by pressing the burst too early: both slots go dark and the burst's shows 54.</summary>
+    private SkillNotifierModule PressedTooEarly(double until)
+    {
+        var module = Started(BurstSource.Slot, BurstLength.Timer);
+        module.Settings.MiniBurstReady.Slot = new QuickslotSlot(0, 6);
+        Publish(new SkillUsed(module.Settings.BurstReady.Id, At));
+        Publish(new SkillUsed(module.Settings.MiniBurstReady.Id, At));
+        for (var after = 0.2; after < until; after++)
+        {
+            BurstNumber(module, 54 - Math.Floor(after), after);
+        }
+        Assert.False(IsOn(module, until - 0.01));
+        return module;
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(20)]
+    public void A_burst_pressed_again_after_a_mini_burst_counts_from_the_second_press(double again)
+    {
+        var module = PressedTooEarly(again);
+
+        BurstNumber(module, 110, again);
+        Assert.False(IsOn(module, again + 0.5)); // it may be misread
+        BurstNumber(module, 109, again + 1);
+
+        Assert.True(IsOn(module, again + 29));
+        Assert.False(IsOn(module, again + 30.5));
+    }
+
+    [Fact]
+    public void The_burst_pressed_again_ends_the_mini_burst()
+    {
+        var module = Started(BurstSource.Slot, BurstLength.Timer);
+        (module.Settings.Skills[0].BorderInBurst, module.Settings.Skills[0].BorderInMiniBurst) = (false, true);
+        module.Settings.MiniBurstReady.Slot = new QuickslotSlot(0, 6);
+        Publish(new SkillUsed(module.Settings.MiniBurstReady.Id, At));
+        BurstNumber(module, 54, 0.2);
+        BurstNumber(module, 53, 1);
+        Assert.True(IsOn(module, 1.5));
+
+        BurstNumber(module, 110, 2);
+        BurstNumber(module, 109, 3);
+
+        Assert.False(IsOn(module, 4));
+    }
+
+    [Fact]
+    public void One_higher_number_that_doesnt_count_down_is_no_second_press()
+    {
+        var module = PressedTooEarly(3);
+
+        BurstNumber(module, 110, 3);
+        BurstNumber(module, 50, 4);
+        BurstNumber(module, 49, 5);
+
+        Assert.False(IsOn(module, 6));
+    }
+
+    [Fact]
+    public void A_higher_number_long_after_the_last_is_no_second_press()
+    {
+        var module = PressedTooEarly(3);
+
+        BurstNumber(module, 110, 12); // the bar was covered meanwhile
+        BurstNumber(module, 109, 13);
+
+        Assert.False(IsOn(module, 14));
+    }
+
+    [Theory]
+    [InlineData(8, true)]
+    [InlineData(3.8, false)] // gone again at once: misread
+    public void A_burst_pressed_again_is_told_by_whole_minutes_too(double until, bool burst)
+    {
+        var module = PressedTooEarly(3);
+
+        for (var after = 3.0; after < until; after += 0.25)
+        {
+            Publish(new CooldownMinutesRead(module.Settings.BurstReady.Id, 1, After(after)));
+        }
+        if (!burst)
+        {
+            BurstNumber(module, 50, 4);
+        }
+
+        Assert.Equal(burst, IsOn(module, 9));
+        Assert.False(IsOn(module, 33.5)); // counted once, from the first minute shown
+    }
+
+    [Fact]
+    public void A_burst_used_as_usual_after_its_last_seconds_is_counted_once()
+    {
+        var module = Started(BurstSource.Slot, BurstLength.Timer);
+        BurstNumber(module, 1, -1);
+        Publish(new SkillUsed(module.Settings.BurstReady.Id, At));
+        for (var after = 0.2; after < 8; after += 0.25)
+        {
+            Publish(new CooldownMinutesRead(module.Settings.BurstReady.Id, 1, After(after)));
+        }
+
+        Assert.True(IsOn(module, 29));
+        Assert.False(IsOn(module, 30.1));
+    }
+
     [Fact]
     public void Button_and_icon_go_on_when_the_icon_was_up_before_the_use_was_settled_or_the_detectors_start_over()
     {

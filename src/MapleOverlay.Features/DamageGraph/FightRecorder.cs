@@ -986,7 +986,7 @@ public sealed class FightRecorder(
             }
         }
 
-        private static readonly TimeSpan RestartSeenWithin = TimeSpan.FromSeconds(4);
+        private static readonly TimeSpan RestartSeenWithin = BurstCooldowns.RestartSeenWithin;
 
         private static bool IsBurst((TimeSpan At, string Type, string? Id) mark) =>
             mark is { Type: FightMarkTypes.SkillUsed, Id: BurstCooldowns.BurstId or BurstCooldowns.MiniBurstId };
