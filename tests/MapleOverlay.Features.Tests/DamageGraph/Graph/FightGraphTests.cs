@@ -119,6 +119,35 @@ public class FightGraphTests
         Assert.Equal(5, graph.Fight.Marks.Count);
     }
 
+    private const string BurstButton = "skill-notifier-burst", MiniButton = "skill-notifier-mini-burst";
+
+    private static IEnumerable<string?> BurstsOf(FightKind kind, params FightMark[] marks) =>
+        new FightGraph(Graph(200, []).Fight with { Kind = kind, Marks = marks }).Fight.Marks.Where(m => m.Type == FightMarkTypes.SkillUsed).Select(m => m.Id);
+
+    [Fact]
+    public void A_mini_burst_after_which_only_its_own_button_came_ready_was_the_burst() =>
+        Assert.Equal([BurstButton, MiniButton], BurstsOf(FightKind.Boss,
+            // As logged: an Origin burst whose number was misread.
+            new(22.824, FightMarkTypes.SkillUsed, MiniButton), new(57.362, FightMarkTypes.SkillsUnseen, null),
+            new(80.155, FightMarkTypes.SkillReady, MiniButton), new(83.958, FightMarkTypes.SkillUsed, MiniButton),
+            new(140.483, FightMarkTypes.SkillReady, MiniButton), new(140.483, FightMarkTypes.SkillReady, BurstButton)));
+
+    [Fact]
+    public void A_mini_burst_while_the_burst_was_cooling_stays_one() =>
+        Assert.Equal([BurstButton, MiniButton], BurstsOf(FightKind.Boss,
+            new(10, FightMarkTypes.SkillUsed, BurstButton), new(60, FightMarkTypes.SkillReady, MiniButton),
+            new(61, FightMarkTypes.SkillUsed, MiniButton), new(116, FightMarkTypes.SkillReady, MiniButton), new(129, FightMarkTypes.SkillReady, BurstButton)));
+
+    [Theory]
+    [InlineData(FightKind.Boss, 84, 75, MiniButton)] // the bar was gone when the burst may have come ready
+    [InlineData(FightKind.Boss, 81, 30, MiniButton)] // used again at once: the burst may have been a moment behind
+    [InlineData(FightKind.Run, 84, 30, MiniButton)] // a burst before the log started may still have been cooling
+    [InlineData(FightKind.Run, 110, 30, BurstButton)] // too long for that
+    public void A_mini_burst_stays_one_unless_the_cooldowns_rule_it_out(FightKind kind, double again, double unseen, string expected) =>
+        Assert.Equal([expected, MiniButton], BurstsOf(kind,
+            new(23, FightMarkTypes.SkillUsed, MiniButton), new(unseen, FightMarkTypes.SkillsUnseen, null), new(80, FightMarkTypes.SkillReady, MiniButton),
+            new(again, FightMarkTypes.SkillUsed, MiniButton), new(again + 56, FightMarkTypes.SkillReady, BurstButton)));
+
     [Fact]
     public void Transitions_never_count_for_the_rate_and_take_no_time_once_folded()
     {

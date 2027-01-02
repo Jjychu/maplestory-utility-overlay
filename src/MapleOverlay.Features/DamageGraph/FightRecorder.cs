@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MapleOverlay.Core;
 using MapleOverlay.Core.Events;
 using MapleOverlay.Features.Common;
@@ -844,6 +845,7 @@ public sealed class FightRecorder(
                 var id = number is { } left
                     ? left >= BurstCooldowns.Burst.From ? BurstCooldowns.BurstId : BurstCooldowns.MiniBurstId
                     : ByLater(at, next >= 0 ? marks[next].At : TimeSpan.MaxValue, burstNumbers, burstMinutes);
+                LogVerdict(at, other >= 0 ? "both buttons" : marks[i].Id!, id, next >= 0 ? marks[next].At : TimeSpan.MaxValue, burstNumbers, burstMinutes);
                 if (id is not null)
                 {
                     marks[i] = marks[i] with { Id = id };
@@ -860,6 +862,17 @@ public sealed class FightRecorder(
             AddRestarted(marks, burstNumbers);
             AddRestartedInMinutes(marks, burstNumbers, burstMinutes);
             return marks;
+        }
+
+        // What was read isn't saved with the fight, so the log has what a wrong verdict came from.
+        private static void LogVerdict(
+            TimeSpan at, string seen, string? verdict, TimeSpan next, IReadOnlyList<(TimeSpan At, TimeSpan Remaining)> burstNumbers, IReadOnlyList<(TimeSpan At, int Minutes)> burstMinutes)
+        {
+            static string Listed(IEnumerable<string> read) => string.Join(", ", read.Take(6)) is { Length: > 0 } some ? some : "none";
+            var numbers = Listed(burstNumbers.Where(n => n.At >= at && n.At < next).Select(n => FormattableString.Invariant($"{n.Remaining.TotalSeconds:0} after {(n.At - at).TotalSeconds:0.0} s")));
+            var minutes = Listed(burstMinutes.Where(m => m.At >= at && m.At < next).Select(m => FormattableString.Invariant($"{m.Minutes} after {(m.At - at).TotalSeconds:0.0} s")));
+            Trace.TraceInformation(FormattableString.Invariant(
+                $"Damage graph: use at {at.TotalSeconds:0.00} s seen on {seen}, taken as {verdict ?? "unknown"}; on the burst's slot, numbers: {numbers}; minutes: {minutes}"));
         }
 
         /// <summary>
