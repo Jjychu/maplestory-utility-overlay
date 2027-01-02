@@ -58,6 +58,28 @@ internal static class LayoutSnap
         return best;
     }
 
+    /// <summary>
+    /// The size a dragged corner locks onto: the nearest of the others' in reach. Measured where the corner goes, so a
+    /// wide item isn't pulled further sideways than a small one.
+    /// </summary>
+    /// <param name="scale">The scale the mouse asks for, before any limit, so a drag past a size always gets away from it.</param>
+    /// <param name="wanted">For each other item, the scale that makes the dragged one its size.</param>
+    /// <param name="side">The dragged item's longer side at scale 1.</param>
+    /// <param name="max">The largest scale there is room for on screen; the 50-400 % limits always hold.</param>
+    /// <returns>The scale, and which of <paramref name="wanted"/> it matches; <paramref name="scale"/> and none when out of reach.</returns>
+    public static (double Scale, IReadOnlyList<int> Matches) SnapScale(double scale, IReadOnlyList<double> wanted, double side, double max)
+    {
+        const double rounding = 1e-6;
+        bool Reachable(double w) => Math.Abs(WidgetLayout.ClampScale(w) - w) < rounding && w <= max + rounding;
+        var inReach = wanted.Where(w => Reachable(w) && Math.Abs(w - scale) * side < Reach).ToList();
+        if (inReach.Count == 0)
+        {
+            return (scale, []);
+        }
+        var best = inReach.MinBy(w => Math.Abs(w - scale));
+        return (best, [.. Enumerable.Range(0, wanted.Count).Where(i => Reachable(wanted[i]) && Math.Abs(wanted[i] - best) * side < Same)]);
+    }
+
     private static IEnumerable<double> Targets(double size, IReadOnlyList<(double Start, double Size)> others, double area)
     {
         yield return area / 2 - size / 2;

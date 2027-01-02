@@ -286,7 +286,7 @@ public class EditLayoutDragTests
         scene.Window.EndSelectionBox();
 
         scene.Window.BeginResize(scene.Fatal, new Point(0, 0));
-        scene.Window.ResizeTo(scene.Fatal, new Point(48, 48));
+        scene.Window.ResizeTo(scene.Fatal, new Point(48, 48), snap: true);
         scene.Window.EndResize();
         scene.Layout();
 
@@ -304,7 +304,7 @@ public class EditLayoutDragTests
         scene.Window.EndSelectionBox();
 
         scene.Window.BeginResize(scene.Fatal, new Point(0, 0));
-        scene.Window.ResizeTo(scene.Fatal, new Point(24, 24));
+        scene.Window.ResizeTo(scene.Fatal, new Point(24, 24), snap: true);
         scene.Layout();
         Assert.Equal(72, Height(scene.Charges), 1);
         Assert.True(scene.Charges.IsResizing);
@@ -314,4 +314,173 @@ public class EditLayoutDragTests
         Assert.Equal((1d, false), (scene.Charges.Scale, scene.Charges.IsResizing));
         scene.Window.Close();
     });
+
+    /// <summary>Drags the held item's corner until it is <paramref name="height"/> high.</summary>
+    private static void ResizeToHeight(EditLayoutScene scene, WidgetHost host, double height, bool snap = true)
+    {
+        var by = height - host.BaseHeight * host.DrawnScale; // not the host's own height: the grip makes a tiny one larger
+        scene.Window.BeginResize(host, new Point(0, 0));
+        scene.Window.ResizeTo(host, new Point(by * host.BaseWidth / host.BaseHeight, by), snap);
+        scene.Layout();
+    }
+
+    private static int Bars(EditLayoutScene scene) =>
+        Guides(scene).Children.OfType<System.Windows.Shapes.Line>().Count(l => l.X1 == l.X2 && l.StrokeThickness == 2);
+
+    private static List<string> BarTexts(EditLayoutScene scene) =>
+        [.. Guides(scene).Children.OfType<TextBlock>().Select(t => t.Text.Replace(" %", "%"))];
+
+    /// <summary>Makes the scene's banners count as banners, as the controller does.</summary>
+    private static void AsBanners(EditLayoutScene scene)
+    {
+        scene.Window.SetCombining(scene.SkillBanner.ModuleId, true, []);
+        scene.Window.SetCombining(scene.SummonBanner.ModuleId, true, []);
+    }
+
+    [Fact]
+    public void Resizing_locks_onto_another_items_size_lets_go_further_on_and_saves_it() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Charges.Scale = 2;
+        scene.Layout();
+        var saved = new List<WidgetResizedEventArgs>();
+        scene.Window.WidgetResized += (_, e) => saved.Add(e);
+
+        scene.Window.BeginResize(scene.Fatal, new Point(0, 0));
+        scene.Window.ResizeTo(scene.Fatal, new Point(41, 41), snap: true); // 7 short of 96
+        Assert.Equal(89 / 48d, scene.Fatal.Scale, 6);
+        Assert.Empty(Guides(scene).Children);
+
+        foreach (var near in new[] { 43, 53 })
+        {
+            scene.Window.ResizeTo(scene.Fatal, new Point(near, near), snap: true);
+            scene.Layout();
+            Assert.Equal(2, scene.Fatal.Scale, 6);
+            Assert.Equal(2, Bars(scene)); // the held one and the one it matches
+        }
+        scene.Save("lock-1-icons");
+
+        scene.Window.ResizeTo(scene.Fatal, new Point(55, 55), snap: true);
+        scene.Layout();
+        Assert.Equal(103 / 48d, scene.Fatal.Scale, 6);
+        Assert.Empty(Guides(scene).Children);
+
+        scene.Window.ResizeTo(scene.Fatal, new Point(50, 50), snap: true);
+        scene.Window.EndResize();
+        Assert.Empty(Guides(scene).Children);
+        Assert.Equal(2, Assert.Single(saved).Scale, 6);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void With_Alt_a_resize_follows_the_mouse_exactly() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Charges.Scale = 2;
+        scene.Layout();
+
+        ResizeToHeight(scene, scene.Fatal, 94, snap: false);
+
+        Assert.Equal(94, Height(scene.Fatal), 1);
+        Assert.Empty(Guides(scene).Children);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void A_banner_locks_onto_another_banners_percentage_and_onto_a_widgets_height() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        AsBanners(scene);
+        scene.Window.MoveWidget(scene.SkillBanner.ModuleId, new PixelPoint(150, 180));
+        scene.SummonBanner.Scale = 1.5;
+        scene.Charges.Scale = 3;
+        scene.Layout();
+        var banner = scene.SkillBanner;
+
+        ResizeToHeight(scene, banner, banner.BaseHeight * 1.51);
+        Assert.Equal(1.5, banner.Scale, 6);
+        Assert.Equal(["150%", "150%"], BarTexts(scene));
+        scene.Save("lock-2-banners");
+        scene.Window.EndResize();
+
+        ResizeToHeight(scene, banner, 144.5);
+        Assert.Equal(144, Height(banner), 1);
+        Assert.Equal(2, Bars(scene));
+        Assert.Empty(BarTexts(scene));
+        scene.Save("lock-3-banner-and-icon");
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void A_size_past_the_limits_or_the_screen_is_not_locked_onto() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Window.AddWidget("tiny", "Tiny", new Border { Width = 11, Height = 11 }, new PixelPoint(100, 100));
+        scene.Layout();
+        var tiny = scene.Window.HostFor("tiny")!;
+        ResizeToHeight(scene, tiny, 49); // 48 would be 436 %
+        Assert.Equal(WidgetLayout.MaxScale, tiny.Scale);
+        Assert.Empty(Guides(scene).Children);
+        scene.Window.EndResize();
+
+        scene.Charges.Scale = 2;
+        scene.Window.MoveWidget("fatal", new PixelPoint((int)(400 * scene.Window.PixelScale), (int)((EditLayoutScene.Height - 94) * scene.Window.PixelScale)));
+        scene.Layout();
+        ResizeToHeight(scene, scene.Fatal, 95);
+        Assert.Equal(94, Height(scene.Fatal), 0);
+        Assert.Empty(Guides(scene).Children);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void Several_selected_lock_onto_items_outside_the_selection_only() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        scene.Window.RemoveWidget(scene.SkillBanner.ModuleId); // in the way of the box
+        AddIcon(scene, "in", 700, 250, 1.5);
+        AddIcon(scene, "out", 1000, 250, 2);
+        AddIcon(scene, "out2", 1100, 420, 2);
+        scene.Window.BeginSelectionBox(new Point(510, 200));
+        scene.Window.DragSelectionBox(new Point(800, 270));
+        scene.Window.EndSelectionBox();
+        Assert.Equal(["fatal", "in"], scene.Window.SelectedHosts.Select(h => h.ModuleId).Order());
+
+        scene.Window.BeginResize(scene.Fatal, new Point(0, 0));
+        scene.Window.ResizeTo(scene.Fatal, new Point(23, 23), snap: true); // near the other selected one's old size
+        Assert.Equal(71 / 48d, scene.Fatal.Scale, 6);
+        Assert.Empty(Guides(scene).Children);
+
+        scene.Window.ResizeTo(scene.Fatal, new Point(46, 46), snap: true);
+        scene.Layout();
+        Assert.Equal((2d, 2d), (Math.Round(scene.Fatal.Scale, 6), Math.Round(scene.Window.HostFor("in")!.Scale, 6)));
+        Assert.Equal(3, Bars(scene)); // the held one and both outside
+        scene.Save("lock-4-several");
+
+        scene.Window.RemoveWidget("fatal");
+        Assert.Empty(Guides(scene).Children);
+        scene.Window.Close();
+    });
+
+    [Fact]
+    public void A_hidden_item_is_not_locked_onto() => StaThread.Run(() =>
+    {
+        var scene = new EditLayoutScene();
+        var hidden = new Border { Width = 48, Height = 48 };
+        scene.Window.AddWidget("hidden", "Hidden", hidden, new PixelPoint(100, 100), 2);
+        scene.Layout();
+        hidden.Visibility = Visibility.Collapsed;
+        scene.Layout();
+
+        ResizeToHeight(scene, scene.Fatal, 94);
+
+        Assert.Equal(94, Height(scene.Fatal), 1);
+        scene.Window.Close();
+    });
+
+    private static void AddIcon(EditLayoutScene scene, string id, int x, int y, double scale)
+    {
+        scene.Window.AddWidget(id, id, new Border { Width = 48, Height = 48, Background = System.Windows.Media.Brushes.SeaGreen },
+            new PixelPoint((int)(x * scene.Window.PixelScale), (int)(y * scene.Window.PixelScale)), scale);
+        scene.Layout();
+    }
 }

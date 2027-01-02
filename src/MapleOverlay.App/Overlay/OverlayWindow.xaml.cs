@@ -199,6 +199,7 @@ internal partial class OverlayWindow : Window, IOverlayView
                 other.Scale = scale;
             }
             _resizeWith = [];
+            GuideLines.Children.Clear();
             host.ReleaseMouseCapture();
         }
         _resizeWith.RemoveAll(r => ReferenceEquals(r.Host, host));
@@ -453,7 +454,7 @@ internal partial class OverlayWindow : Window, IOverlayView
     {
         if (_resizing is { } resizing && ReferenceEquals(sender, resizing))
         {
-            ResizeTo(resizing, e.GetPosition(WidgetCanvas));
+            ResizeTo(resizing, e.GetPosition(WidgetCanvas), snap: !NativeMethods.IsAltDown());
             return;
         }
         if (_dragging is { } host && ReferenceEquals(sender, host))
@@ -601,14 +602,18 @@ internal partial class OverlayWindow : Window, IOverlayView
         host.SetResizing(SizeReadout(host));
     }
 
-    /// <summary>Scales the widget so its bottom-right corner follows the mouse, keeping the aspect ratio and the top-left corner.</summary>
-    internal void ResizeTo(WidgetHost host, Point now)
+    /// <summary>
+    /// Scales the widget so its bottom-right corner follows the mouse, keeping the aspect ratio and the top-left corner,
+    /// and locks onto the size of an item outside the selection that it comes near unless <paramref name="snap"/> is off.
+    /// </summary>
+    internal void ResizeTo(WidgetHost host, Point now, bool snap)
     {
         var dx = now.X - _resizeStart.X;
         var dy = now.Y - _resizeStart.Y;
         var width = _resizeStartWidth + (dx + dy * _resizeAspect) / 2;
-        var scale = ScaleForWidth(host, width);
-        host.Scale = scale;
+        var (scale, same) = snap ? SnapSize(host, width) : (null, []);
+        host.Scale = scale ?? ScaleForWidth(host, width);
+        DrawSameSize(host, same);
         host.SetResizing(SizeReadout(host));
         foreach (var (other, _) in _resizeWith)
         {
@@ -621,17 +626,23 @@ internal partial class OverlayWindow : Window, IOverlayView
     private double ScaleForWidth(WidgetHost host, double width)
     {
         var scale = width / host.BaseWidth / host.SizeFactor;
-        // Room to the right and below from the widget's (fixed) top-left corner, minus what isn't widget.
-        var extraX = Math.Max(0, host.ActualWidth - host.BaseWidth * host.DrawnScale);
-        var extraY = Math.Max(0, host.ActualHeight - host.BaseHeight * host.DrawnScale);
-        var roomX = Root.ActualWidth - Canvas.GetLeft(host) - extraX;
-        var roomY = Root.ActualHeight - Canvas.GetTop(host) - extraY;
-        var fit = Math.Min(roomX / host.BaseWidth, roomY / host.BaseHeight) / host.SizeFactor;
+        var fit = RoomScale(host);
         if (fit > 0)
         {
             scale = Math.Min(scale, fit);
         }
         return WidgetLayout.ClampScale(Math.Max(scale, WidgetLayout.MinScale));
+    }
+
+    /// <summary>The largest scale that stays on screen from where the widget is; 0 or less if there is no room at all.</summary>
+    private double RoomScale(WidgetHost host)
+    {
+        // Room to the right and below from the widget's (fixed) top-left corner, minus what isn't widget.
+        var extraX = Math.Max(0, host.ActualWidth - host.BaseWidth * host.DrawnScale);
+        var extraY = Math.Max(0, host.ActualHeight - host.BaseHeight * host.DrawnScale);
+        var roomX = Root.ActualWidth - Canvas.GetLeft(host) - extraX;
+        var roomY = Root.ActualHeight - Canvas.GetTop(host) - extraY;
+        return Math.Min(roomX / host.BaseWidth, roomY / host.BaseHeight) / host.SizeFactor;
     }
 
     private string SizeReadout(WidgetHost host)
@@ -648,6 +659,7 @@ internal partial class OverlayWindow : Window, IOverlayView
         var others = _resizeWith.Select(r => r.Host).ToList();
         _resizing = null;
         _resizeWith = [];
+        GuideLines.Children.Clear();
         host.ReleaseMouseCapture();
         List<WidgetHost> all = [host, .. others];
         all.ForEach(h => h.SetResizing(null));
