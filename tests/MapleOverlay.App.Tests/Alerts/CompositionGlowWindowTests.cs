@@ -31,6 +31,9 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
         ScreenGlowPattern.Aurora,
         ScreenGlowPattern.Scanline,
         ScreenGlowPattern.CinemaBars,
+        ScreenGlowPattern.SparkleEdge,
+        ScreenGlowPattern.Fireflies,
+        ScreenGlowPattern.Fireworks,
         ScreenGlowPattern.CornerBlooms,
         ScreenGlowPattern.Sandstorm,
     ];

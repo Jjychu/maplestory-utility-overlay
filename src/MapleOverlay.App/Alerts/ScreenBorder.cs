@@ -485,21 +485,30 @@ internal static partial class ScreenBorder
     private static Grid Fireflies(AlertColor color) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
-        var random = new Random(23);
-        for (var i = 0; i < FireflyCount; i++)
+        foreach (var (x, y, size, a, b, seconds) in FireflyDots(width, height))
         {
-            var (x, y) = BorderBandPoint(random.NextDouble() * 2 * (width + height), height * (0.02 + 0.13 * random.NextDouble()), width, height);
-            var size = height * (0.018 + 0.02 * random.NextDouble());
             var dot = GlowVisuals.SoftDot(c, size);
             var move = new TranslateTransform();
             dot.RenderTransform = move;
             canvas.Children.Add(dot);
-            double a = random.NextDouble(), b = random.NextDouble(), seconds = 2.5 + random.NextDouble() * 2;
             Loop(move, TranslateTransform.XProperty, seconds, 0, p => x - size / 2 + Math.Sin(2 * Math.PI * (p + a)) * height * 0.03);
             Loop(move, TranslateTransform.YProperty, seconds, 0, p => y - size / 2 + Math.Sin(2 * Math.PI * (2 * p + b)) * height * 0.02);
             Loop(dot, UIElement.OpacityProperty, seconds, 0, p => 0.55 + 0.45 * Math.Sin(2 * Math.PI * (p + b)));
         }
     });
+
+    /// <summary>The lights of Fireflies: the middle of each one's path, its size, where in its two waves it starts (0 to 1) and how many seconds one round takes.</summary>
+    private static IEnumerable<(double X, double Y, double Size, double A, double B, double Seconds)> FireflyDots(double width, double height)
+    {
+        var random = new Random(23);
+        for (var i = 0; i < FireflyCount; i++)
+        {
+            var (x, y) = BorderBandPoint(random.NextDouble() * 2 * (width + height), height * (0.02 + 0.13 * random.NextDouble()), width, height);
+            var size = height * (0.018 + 0.02 * random.NextDouble());
+            double a = random.NextDouble(), b = random.NextDouble(), seconds = 2.5 + random.NextDouble() * 2;
+            yield return (x, y, size, a, b, seconds);
+        }
+    }
 
     /// <summary>How many blossoms open in each corner, and how long one opening and fading takes.</summary>
     internal const int BloomsPerCorner = 6;
@@ -693,19 +702,15 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(11);
-            var around = 2 * (width + height);
-            for (var i = 0; i < StarCount; i++)
+            foreach (var (x, y, radius, seconds, offset) in SparkleStars(width, height))
             {
-                var (x, y) = BorderBandPoint(random.NextDouble() * around, 4 + random.NextDouble() * 44, width, height);
-                var radius = 5 + random.NextDouble() * 8;
                 var scale = new ScaleTransform(1, 1, 0, 0);
                 var sparkle = new Path { Data = StarGeometry(radius), Fill = new SolidColorBrush(star), Opacity = 0, RenderTransform = scale };
                 Canvas.SetLeft(sparkle, x);
                 Canvas.SetTop(sparkle, y);
                 canvas.Children.Add(sparkle);
-                var period = TimeSpan.FromSeconds(0.9 + random.NextDouble() * 1.4);
-                var begin = TimeSpan.FromSeconds(-random.NextDouble() * period.TotalSeconds);
+                var period = TimeSpan.FromSeconds(seconds);
+                var begin = TimeSpan.FromSeconds(-offset * period.TotalSeconds);
                 var twinkle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
@@ -716,6 +721,20 @@ internal static partial class ScreenBorder
             }
         };
         return root;
+    }
+
+    /// <summary>The stars of Sparkle edge: where, how large, how many seconds one twinkle takes and how much of it is behind it at the start (0 to 1).</summary>
+    private static IEnumerable<(double X, double Y, double Radius, double Seconds, double Offset)> SparkleStars(double width, double height)
+    {
+        var random = new Random(11);
+        var around = 2 * (width + height);
+        for (var i = 0; i < StarCount; i++)
+        {
+            var (x, y) = BorderBandPoint(random.NextDouble() * around, 4 + random.NextDouble() * 44, width, height);
+            var radius = 5 + random.NextDouble() * 8;
+            var seconds = 0.9 + random.NextDouble() * 1.4;
+            yield return (x, y, radius, seconds, random.NextDouble());
+        }
     }
 
     /// <summary>The point <paramref name="along"/> the screen's border (clockwise from the top left), <paramref name="depth"/> in from its edge.</summary>

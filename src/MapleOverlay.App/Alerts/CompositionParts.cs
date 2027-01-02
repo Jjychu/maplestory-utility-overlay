@@ -111,6 +111,17 @@ internal sealed class CompositionParts
         Forever(part, property, seconds, animation);
     }
 
+    /// <summary>The same for a value of three numbers ("Offset", "Scale"): one animation instead of two.</summary>
+    public void Loop(Visual part, string property, double seconds, double offset, Func<double, Vector3> value, int steps = 36)
+    {
+        using var animation = _stage.Compositor.CreateVector3KeyFrameAnimation();
+        foreach (var (at, phase, jump) in Steps(offset, [.. Enumerable.Range(0, steps + 1).Select(i => (double)i / steps)]))
+        {
+            animation.InsertKeyFrame((float)at, value(phase), jump ? _jump : _linear);
+        }
+        Forever(part, property, seconds, animation);
+    }
+
     /// <summary>The same with the value on straight lines between these points, the first at 0 and the last at 1.</summary>
     public void Loop(Visual part, string property, double seconds, double offset, params (double At, double Value)[] points)
     {
