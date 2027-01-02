@@ -22,10 +22,37 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     private static CompositionGlowWindow Open(PixelRect bounds, ScreenGlowPattern pattern = ScreenGlowPattern.CornerBlooms, bool repeat = false) =>
         new(bounds, ScreenBorder.Composed(Color, pattern, repeat, 1, (int)ScreenCorners.All)!);
 
+    /// <summary>The looks that Windows moves.</summary>
+    private static readonly ScreenGlowPattern[] Moved =
+    [
+        ScreenGlowPattern.Rain,
+        ScreenGlowPattern.Embers,
+        ScreenGlowPattern.Aurora,
+        ScreenGlowPattern.SparkleEdge,
+        ScreenGlowPattern.Scanline,
+        ScreenGlowPattern.PetalFall,
+        ScreenGlowPattern.Fireflies,
+        ScreenGlowPattern.Fireworks,
+        ScreenGlowPattern.CinemaBars,
+        ScreenGlowPattern.CornerBlooms,
+        ScreenGlowPattern.Sandstorm,
+    ];
+
+    public static TheoryData<ScreenGlowPattern> Patterns() => [.. Moved];
+
+    public static TheoryData<ScreenGlowPattern, bool> Looks()
+    {
+        var looks = new TheoryData<ScreenGlowPattern, bool>();
+        foreach (var pattern in Moved)
+        {
+            looks.Add(pattern, false);
+            looks.Add(pattern, true);
+        }
+        return looks;
+    }
+
     [Theory]
-    [InlineData(ScreenGlowPattern.CornerBlooms, false)]
-    [InlineData(ScreenGlowPattern.CornerBlooms, true)]
-    [InlineData(ScreenGlowPattern.Sandstorm, false)]
+    [MemberData(nameof(Looks))]
     public void The_window_is_click_through_on_top_and_never_activated(ScreenGlowPattern pattern, bool repeat) => StaThread.Run(() =>
     {
         var window = Open(OffScreen, pattern, repeat);
@@ -161,11 +188,54 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     });
 
     [Fact]
-    public void Only_corner_blooms_and_sandstorm_are_moved_by_windows_for_now()
+    public void Warming_up_makes_the_graphics_device_before_the_first_glow() => StaThread.Run(() =>
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        FlashService.WarmUp();
+        var warming = clock.ElapsedMilliseconds;
+        var stage = CompositionStage.Current;
+        clock.Restart();
+        var window = FlashService.Composed(OffScreen, Color, Look);
+        output.WriteLine($"Warming up took {warming} ms, the first glow after it {clock.ElapsedMilliseconds} ms");
+        Assert.NotNull(window);
+        Assert.Same(stage, CompositionStage.Current);
+        window.Close();
+    });
+
+    [Fact]
+    public void Windows_moves_these_looks_and_WPF_draws_the_others()
     {
         var composed = Enum.GetValues<ScreenGlowPattern>().Where(p => ScreenBorder.Composed(Color, p, false, 1, (int)ScreenCorners.All) is not null);
-        Assert.Equal([ScreenGlowPattern.CornerBlooms, ScreenGlowPattern.Sandstorm], composed);
+        Assert.Equal(Moved, composed);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.00015)]
+    [InlineData(0.25)]
+    [InlineData(0.3)]
+    [InlineData(0.99985)]
+    [InlineData(0.9999999)]
+    public void A_round_that_starts_part_way_in_goes_once_through_and_ends_where_it_began(double offset)
+    {
+        foreach (var phases in new[] { [0, 1], new[] { 0, 0.08, 1 }, [.. Enumerable.Range(0, 37).Select(i => i / 36.0)] })
+        {
+            var steps = CompositionParts.Steps(offset, phases).ToList();
+            Assert.Equal((0.0, 1.0), (steps[0].At, steps[^1].At));
+            Assert.All(steps.Zip(steps.Skip(1)), s => Assert.True((float)s.First.At < (float)s.Second.At));
+            Assert.All(steps.Zip(steps.Skip(1)).Where(s => !s.Second.Jump), s => Assert.Equal(s.Second.At - s.First.At, s.Second.Phase - s.First.Phase, 0.001));
+            Assert.InRange(steps.Count(s => s.Jump), 0, 1);
+            Assert.All(phases.Where(p => p is > 0.001 and < 0.999), p => Assert.Contains(steps, s => Math.Abs(s.Phase - p) < 0.001));
+        }
+    }
+
+    [Theory]
+    [InlineData(5, 2, 1, 0.2)]
+    [InlineData(5, 2, 0.5, 0.1)]
+    [InlineData(3.5, 4, 2, 8.0 / 7)] // more than a whole round: only what is over counts
+    [InlineData(5, 2, 0, 0.2)] // an unset speed is normal speed
+    public void An_aurora_blob_starts_as_far_into_its_sway_as_WPFs(double seconds, double ahead, double speed, double start) =>
+        Assert.Equal(start, ScreenBorder.AuroraStart(seconds, ahead, speed), 1e-9);
 
     [Fact]
     public void Blossoms_keep_to_the_picked_corners()
@@ -181,8 +251,7 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     /// then by Windows, saves what the screen shows after 1 and 3.5 s, and says how far apart the later ones are.
     /// </summary>
     [Theory]
-    [InlineData(ScreenGlowPattern.CornerBlooms)]
-    [InlineData(ScreenGlowPattern.Sandstorm)]
+    [MemberData(nameof(Patterns))]
     public void Pictures(ScreenGlowPattern pattern)
     {
         if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_RENDER_DIR") is not { Length: > 0 } folder)

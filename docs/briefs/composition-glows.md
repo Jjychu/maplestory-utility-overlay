@@ -1,6 +1,6 @@
 # Moving screen glows drawn with Windows composition
 
-_Agreed 2027-01-01 (row of that date in decisions.md). Step 0 is done. Step 1 is a prototype with two effects: Corner blooms and a rebuilt Sandstorm, both built and measured alone (see Results). Both were tried in game and Sandstorm's look is approved. Still to do in step 1: measure both together. First written around the Butterfly icon glow; changed the same day, when the profile showed that the screen glow is the cost._
+_Agreed 2027-01-01 (row of that date in decisions.md). Step 0 is done. Step 1 is a prototype with two effects: Corner blooms and a rebuilt Sandstorm, both built and measured alone (see Results). Both were tried in game, Sandstorm's look is approved, and they are measured together: step 1 is done. In step 2 the nine other glows made of moving pictures are moved over too (2027-01-02), not yet tried in game. The ones drawn again every frame are left. First written around the Butterfly icon glow; changed the same day, when the profile showed that the screen glow is the cost._
 
 ## Goal
 
@@ -68,9 +68,34 @@ So the detectors don't cause the spike, and icon glows cost little once they are
 - The app saves 22 points of a core. `dwm.exe` takes some of it back: 15 points more than with WPF in this run, 1 in the run before (clumps of eight), as its use swings by itself while the game runs. The graphics card does about 5 points more in all.
 - The haze is two pictures sliding over each other behind a mask that keeps the middle clear. It slides where WPF's also changes shape, and has a little less contrast (spread of the green values 7.9 against 9.0; about the same mean). Leaving it out saved about 8 points of `dwm.exe`'s CPU, in one short run.
 - Streaks are as fast and as bright as before and about as many are in sight, but those of a clump keep their places to each other.
-- **Not checked:** the cost of both effects together.
 
 **In game (2027-01-01):** two boss fights with Edges, Corner blooms and Sandstorm on the burst. The maintainer found the game's frame rate fine (no numbers noted) and approved the rebuilt Sandstorm's look. The log has no errors and no fallback to WPF, and each burst ended the glow.
+
+**Both together, repeating** (2027-01-02, the overlay running too, median of 3 rounds): with WPF the app 42.9 and `dwm.exe` 28.4, graphics card 12.6 + 7.3; with composition the app 0.9 and `dwm.exe` 44.0, graphics card 0 + 21.1. So about 26 points of a core less in all, for about the same graphics card use.
+
+**The other glows made of moving pictures** (2027-01-02, same way). CPU as app + `dwm.exe`, graphics card as both together, and the UI thread's time to open one:
+
+| | CPU, WPF | CPU, composition | Graphics card, WPF | Graphics card, composition | Open, WPF | Open, composition |
+|---|---|---|---|---|---|---|
+| Nothing | | 0.3 + 21.3 and 0.9 + 35.5 | | 1.5 and 1.4 | | |
+| Rain | 14.9 + 30.6 | 1.0 + 45.3 | 11.5 | 1.6 | 88 ms | 17 ms |
+| Embers | 20.1 + 33.7 | 0.9 + 33.7 | 11.4 | 2.6 | 88 ms | 19 ms |
+| Aurora | 12.2 + 26.1 | 0.9 + 43.7 | 10.4 | 1.0 | 84 ms | 16 ms |
+| Sparkle edge | 12.9 + 28.7 | 0.9 + 39.6 | 13.4 | 1.2 | 88 ms | 20 ms |
+| Scanline | 4.9 + 34.3 | 2.0 + 33.7 | 4.2 | 2.1 | 89 ms | 15 ms |
+| Petal fall | 20.2 + 25.0 | 2.2 + 45.5 | 11.8 | 2.0 | 103 ms | 19 ms |
+| Fireflies | 15.1 + 34.9 | 2.0 + 36.2 | 11.6 | 2.7 | 85 ms | 19 ms |
+| Fireworks | 17.6 + 31.2 | 1.7 + 34.3 | 11.9 | 1.9 | 78 ms | 15 ms |
+| Cinema bars | 5.2 + 32.5 | 1.0 + 34.3 | 5.1 | 1.0 | 88 ms | 6 ms |
+
+- **CPU in all:** clearly less for Embers, Fireflies and Fireworks (12 to 19 points). For the others the two are within what `dwm.exe` swings by itself (the two "nothing" scenes are 14 apart); Aurora came out 6 higher, Petal fall 2 and Rain 1.
+- **The graphics card does much less for all nine, and they open about five times as fast.** That is why all nine are moved.
+- **Each part fades on its own.** One group over the whole screen took Rain from 2.4% to 9.4% of the graphics card. Where parts overlap at part strength the glow is a little different from WPF's (by eye not to be seen; Aurora, the most overlapping, is at most 9 of 255 apart).
+- **Looks:** the same numbers, places, sizes, speeds and phases, compared on screen. **Fireworks** is 8 pictures of a whole burst instead of 128 rays: its rays are thinner in the first tenth or two of a second.
+- **The graphics device is made when the app starts** (`FlashService.WarmUp`), once the UI thread is idle: about 0.5 s in a test process, after which the first glow took 21 ms to open.
+- **Measured on a 164 Hz screen.** Windows moves the parts at the screen's own rate (WPF's are kept to 20 a second), so `dwm.exe` probably takes less on a 60 Hz one. Not measured.
+- **Display scaling:** sizes are in WPF's units, so the parts are as large as WPF's above 100% too. Not tried at another scaling.
+- **Not checked:** the nine in a fight, and the game's frame rate with them.
 
 ## Scope
 

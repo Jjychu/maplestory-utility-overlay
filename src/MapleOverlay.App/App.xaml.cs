@@ -178,6 +178,7 @@ public partial class App : Application
         HiddenEffects.Use(Settings.Global(HiddenEffects.SectionKey));
         var alerts = AlertServices.Create(Settings.Global(AlertSettings.SectionKey), _gameWindow, layout, _overlayGate,
             Settings.Global(ScreenEffectPresets.SectionKey));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, FlashService.WarmUp);
         alerts.EditLayoutRequested = StartEditLayout;
         _alerts = alerts;
         _templateImages = new ProfileTemplateImages(_profiles, _quickslots.CurrentUiScale, _gameWindow, _lastGameSize.AtStart);

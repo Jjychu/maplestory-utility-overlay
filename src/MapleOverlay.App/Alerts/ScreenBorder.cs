@@ -143,42 +143,39 @@ internal static partial class ScreenBorder
     /// Streaks of colour falling over the whole screen. The streaks are laid out once the size is known and each falls on its own animation, starting part way
     /// down so the screen is never empty.
     /// </summary>
-    private static Grid Rain(AlertColor color)
+    private static Grid Rain(AlertColor color) => Sized((canvas, width, height) =>
     {
-        var canvas = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
-        var root = new Grid { Children = { canvas } };
-        var pace = _pace;
-        root.SizeChanged += (_, _) =>
+        foreach (var (left, length, seconds, offset) in RainStreaks(width, height))
         {
-            _pace = pace;
-            AlertAnimations.Stop(canvas);
-            canvas.Children.Clear();
-            var random = new Random(7);
-            var width = root.ActualWidth;
-            var height = root.ActualHeight;
-            for (var i = 0; i < 70; i++)
+            var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 1));
+            var fall = new TranslateTransform();
+            var streak = new Rectangle { Width = 2, Height = length, Fill = brush, Opacity = 0.6, RenderTransform = fall };
+            Canvas.SetLeft(streak, left);
+            Canvas.SetTop(streak, 0);
+            canvas.Children.Add(streak);
+            var drop = new DoubleAnimation
             {
-                var x = random.NextDouble() * width;
-                var length = height * (0.06 + random.NextDouble() * 0.1);
-                var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-                brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 0));
-                brush.GradientStops.Add(new GradientStop(Color.FromRgb(color.R, color.G, color.B), 1));
-                var fall = new TranslateTransform();
-                var streak = new Rectangle { Width = 2, Height = length, Fill = brush, Opacity = 0.6, RenderTransform = fall };
-                Canvas.SetLeft(streak, x);
-                Canvas.SetTop(streak, 0);
-                canvas.Children.Add(streak);
-                var seconds = 1.1 + random.NextDouble() * 1.5;
-                var drop = new DoubleAnimation
-                {
-                    From = -length, To = height, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever,
-                    BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * seconds),
-                };
-                Timed(drop);
-                fall.BeginAnimation(TranslateTransform.YProperty, drop);
-            }
-        };
-        return root;
+                From = -length, To = height, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever,
+                BeginTime = TimeSpan.FromSeconds(-offset * seconds),
+            };
+            Timed(drop);
+            fall.BeginAnimation(TranslateTransform.YProperty, drop);
+        }
+    });
+
+    /// <summary>The streaks of Rain: where across, how long, how many seconds one fall takes and how much of it is behind it at the start (0 to 1).</summary>
+    private static IEnumerable<(double Left, double Length, double Seconds, double Offset)> RainStreaks(double width, double height)
+    {
+        var random = new Random(7);
+        for (var i = 0; i < 70; i++)
+        {
+            var left = random.NextDouble() * width;
+            var length = height * (0.06 + random.NextDouble() * 0.1);
+            var seconds = 1.1 + random.NextDouble() * 1.5;
+            yield return (left, length, seconds, random.NextDouble());
+        }
     }
 
     /// <summary>Sparks drifting up the screen.</summary>
@@ -200,17 +197,14 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(5);
-            for (var i = 0; i < EmberCount; i++)
+            foreach (var (size, seconds, left, offset) in EmberSparks(width))
             {
-                var size = EmberMinSize + random.NextDouble() * EmberSizeRange;
-                var seconds = (3.2 + random.NextDouble() * 3.2);
                 var rise = new TranslateTransform();
                 var ember = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(spark), RenderTransform = rise, Opacity = 0 };
-                Canvas.SetLeft(ember, random.NextDouble() * width);
+                Canvas.SetLeft(ember, left);
                 Canvas.SetTop(ember, height);
                 canvas.Children.Add(ember);
-                var begin = TimeSpan.FromSeconds(-random.NextDouble() * seconds);
+                var begin = TimeSpan.FromSeconds(-offset * seconds);
                 var up = new DoubleAnimation { From = 0, To = -height * 0.85, Duration = TimeSpan.FromSeconds(seconds), RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
                 Timed(up);
                 rise.BeginAnimation(TranslateTransform.YProperty, up);
@@ -223,6 +217,19 @@ internal static partial class ScreenBorder
             }
         };
         return root;
+    }
+
+    /// <summary>The sparks of Embers: how big, how many seconds one rise takes, where across and how much of the rise is behind it at the start (0 to 1).</summary>
+    private static IEnumerable<(double Size, double Seconds, double Left, double Offset)> EmberSparks(double width)
+    {
+        var random = new Random(5);
+        for (var i = 0; i < EmberCount; i++)
+        {
+            var size = EmberMinSize + random.NextDouble() * EmberSizeRange;
+            var seconds = 3.2 + random.NextDouble() * 3.2;
+            var left = random.NextDouble() * width;
+            yield return (size, seconds, left, random.NextDouble());
+        }
     }
 
     /// <summary>The smallest a spark of the Embers pattern is, in pixels, and how much bigger the biggest can be.</summary>
@@ -266,30 +273,44 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(3);
-            var blobWidth = width * 0.4;
-            var blobHeight = height * 0.62;
-            for (var edge = 0; edge < 2; edge++)
-            for (var i = 0; i < 6; i++)
+            foreach (var (index, left, top, blobWidth, blobHeight, seconds, ahead) in AuroraBlobs(width, height))
             {
-                var band = AuroraBand(c, i);
+                var band = AuroraBand(c, index);
                 var brush = new RadialGradientBrush(Color.FromArgb(150, band.R, band.G, band.B), Color.FromArgb(0, band.R, band.G, band.B));
                 var drift = new TranslateTransform();
                 var blob = new Ellipse { Width = blobWidth, Height = blobHeight, Fill = brush, RenderTransform = drift };
-                Canvas.SetLeft(blob, width * i / 5 - blobWidth / 2);
-                Canvas.SetTop(blob, edge == 0 ? -blobHeight / 2 : height - blobHeight / 2);
+                Canvas.SetLeft(blob, left);
+                Canvas.SetTop(blob, top);
                 canvas.Children.Add(blob);
                 var sway = new DoubleAnimation
                 {
-                    From = -width * 0.08, To = width * 0.08, Duration = TimeSpan.FromSeconds(3.5 + random.NextDouble() * 3), AutoReverse = true,
+                    From = -width * 0.08, To = width * 0.08, Duration = TimeSpan.FromSeconds(seconds), AutoReverse = true,
                     RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-                    BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * 4),
+                    BeginTime = TimeSpan.FromSeconds(-ahead),
                 };
                 Timed(sway);
                 drift.BeginAnimation(TranslateTransform.XProperty, sway);
             }
         };
         return root;
+    }
+
+    /// <summary>
+    /// The blobs of Aurora, six along the top then six along the bottom: which band, where and how big, how many seconds one
+    /// sway across takes and how many seconds of it are behind it at the start.
+    /// </summary>
+    private static IEnumerable<(int Band, double Left, double Top, double Width, double Height, double Seconds, double Ahead)> AuroraBlobs(double width, double height)
+    {
+        var random = new Random(3);
+        var blobWidth = width * 0.4;
+        var blobHeight = height * 0.62;
+        for (var edge = 0; edge < 2; edge++)
+        for (var i = 0; i < 6; i++)
+        {
+            var seconds = 3.5 + random.NextDouble() * 3;
+            var ahead = random.NextDouble() * 4;
+            yield return (i, width * i / 5 - blobWidth / 2, edge == 0 ? -blobHeight / 2 : height - blobHeight / 2, blobWidth, blobHeight, seconds, ahead);
+        }
     }
 
     /// <summary>How long one scanline pass takes, including its gap off the screen.</summary>
@@ -372,20 +393,16 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(17);
-            for (var i = 0; i < ScreenPetalCount; i++)
+            foreach (var (x, lean, size, seconds, offset) in DriftingPetals(width, height))
             {
-                var left = i % 2 == 0;
-                var x = random.NextDouble() * width;
-                var lean = (left ? 1 : -1) * width * 0.04;
-                var petal = GlowVisuals.Petal(c, height * (0.012 + 0.014 * random.NextDouble()));
+                var petal = GlowVisuals.Petal(c, size);
                 var spin = new RotateTransform();
                 var move = new TranslateTransform();
                 petal.RenderTransform = new TransformGroup { Children = { spin, move } };
                 petal.Opacity = 0;
                 canvas.Children.Add(petal);
-                var period = TimeSpan.FromSeconds(3 + random.NextDouble() * 2.5);
-                var begin = -period * random.NextDouble();
+                var period = TimeSpan.FromSeconds(seconds);
+                var begin = -period * offset;
                 void Animate(IAnimatable on, DependencyProperty property, Func<double, double> value)
                 {
                     var animation = GlowVisuals.Sampled(period, 40, t => value(t / period), begin);
@@ -399,6 +416,24 @@ internal static partial class ScreenBorder
             }
         };
         return root;
+    }
+
+    /// <summary>
+    /// The petals of PetalFall: where across it starts, how far it leans on the way, how big, how many seconds one fall takes and how much of it is behind
+    /// it at the start (0 to 1).
+    /// </summary>
+    private static IEnumerable<(double X, double Lean, double Size, double Seconds, double Offset)> DriftingPetals(double width, double height)
+    {
+        var random = new Random(17);
+        for (var i = 0; i < ScreenPetalCount; i++)
+        {
+            var left = i % 2 == 0;
+            var x = random.NextDouble() * width;
+            var lean = (left ? 1 : -1) * width * 0.04;
+            var size = height * (0.012 + 0.014 * random.NextDouble());
+            var seconds = 3 + random.NextDouble() * 2.5;
+            yield return (x, lean, size, seconds, random.NextDouble());
+        }
     }
 
     /// <summary>A canvas that <paramref name="fill"/> lays out once the screen's size is known (and again if it changes).</summary>
@@ -450,21 +485,30 @@ internal static partial class ScreenBorder
     private static Grid Fireflies(AlertColor color) => Sized((canvas, width, height) =>
     {
         var c = Color.FromRgb(color.R, color.G, color.B);
-        var random = new Random(23);
-        for (var i = 0; i < FireflyCount; i++)
+        foreach (var (x, y, size, a, b, seconds) in FireflyDots(width, height))
         {
-            var (x, y) = BorderBandPoint(random.NextDouble() * 2 * (width + height), height * (0.02 + 0.13 * random.NextDouble()), width, height);
-            var size = height * (0.018 + 0.02 * random.NextDouble());
             var dot = GlowVisuals.SoftDot(c, size);
             var move = new TranslateTransform();
             dot.RenderTransform = move;
             canvas.Children.Add(dot);
-            double a = random.NextDouble(), b = random.NextDouble(), seconds = 2.5 + random.NextDouble() * 2;
             Loop(move, TranslateTransform.XProperty, seconds, 0, p => x - size / 2 + Math.Sin(2 * Math.PI * (p + a)) * height * 0.03);
             Loop(move, TranslateTransform.YProperty, seconds, 0, p => y - size / 2 + Math.Sin(2 * Math.PI * (2 * p + b)) * height * 0.02);
             Loop(dot, UIElement.OpacityProperty, seconds, 0, p => 0.55 + 0.45 * Math.Sin(2 * Math.PI * (p + b)));
         }
     });
+
+    /// <summary>The lights of Fireflies: the middle of each one's path, its size, where in its two waves it starts (0 to 1) and how many seconds one round takes.</summary>
+    private static IEnumerable<(double X, double Y, double Size, double A, double B, double Seconds)> FireflyDots(double width, double height)
+    {
+        var random = new Random(23);
+        for (var i = 0; i < FireflyCount; i++)
+        {
+            var (x, y) = BorderBandPoint(random.NextDouble() * 2 * (width + height), height * (0.02 + 0.13 * random.NextDouble()), width, height);
+            var size = height * (0.018 + 0.02 * random.NextDouble());
+            double a = random.NextDouble(), b = random.NextDouble(), seconds = 2.5 + random.NextDouble() * 2;
+            yield return (x, y, size, a, b, seconds);
+        }
+    }
 
     /// <summary>How many blossoms open in each corner, and how long one opening and fading takes.</summary>
     internal const int BloomsPerCorner = 6;
@@ -658,19 +702,15 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(11);
-            var around = 2 * (width + height);
-            for (var i = 0; i < StarCount; i++)
+            foreach (var (x, y, radius, seconds, offset) in SparkleStars(width, height))
             {
-                var (x, y) = BorderBandPoint(random.NextDouble() * around, 4 + random.NextDouble() * 44, width, height);
-                var radius = 5 + random.NextDouble() * 8;
                 var scale = new ScaleTransform(1, 1, 0, 0);
                 var sparkle = new Path { Data = StarGeometry(radius), Fill = new SolidColorBrush(star), Opacity = 0, RenderTransform = scale };
                 Canvas.SetLeft(sparkle, x);
                 Canvas.SetTop(sparkle, y);
                 canvas.Children.Add(sparkle);
-                var period = TimeSpan.FromSeconds(0.9 + random.NextDouble() * 1.4);
-                var begin = TimeSpan.FromSeconds(-random.NextDouble() * period.TotalSeconds);
+                var period = TimeSpan.FromSeconds(seconds);
+                var begin = TimeSpan.FromSeconds(-offset * period.TotalSeconds);
                 var twinkle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin };
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
                 twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
@@ -681,6 +721,20 @@ internal static partial class ScreenBorder
             }
         };
         return root;
+    }
+
+    /// <summary>The stars of Sparkle edge: where, how large, how many seconds one twinkle takes and how much of it is behind it at the start (0 to 1).</summary>
+    private static IEnumerable<(double X, double Y, double Radius, double Seconds, double Offset)> SparkleStars(double width, double height)
+    {
+        var random = new Random(11);
+        var around = 2 * (width + height);
+        for (var i = 0; i < StarCount; i++)
+        {
+            var (x, y) = BorderBandPoint(random.NextDouble() * around, 4 + random.NextDouble() * 44, width, height);
+            var radius = 5 + random.NextDouble() * 8;
+            var seconds = 0.9 + random.NextDouble() * 1.4;
+            yield return (x, y, radius, seconds, random.NextDouble());
+        }
     }
 
     /// <summary>The point <paramref name="along"/> the screen's border (clockwise from the top left), <paramref name="depth"/> in from its edge.</summary>
