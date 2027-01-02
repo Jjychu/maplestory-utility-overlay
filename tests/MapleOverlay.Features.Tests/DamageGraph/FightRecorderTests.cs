@@ -821,6 +821,46 @@ public class FightRecorderTests
         Assert.Equal([Mini], Assert.Single(_saved).Marks.Select(m => m.Id));
     }
 
+    [Fact]
+    public void A_burst_whose_slot_shows_the_mini_bursts_cooldown_for_a_moment_is_a_burst() =>
+        Assert.Equal([(5, Burst)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Number(15, Burst, 54);
+            Number(15.1, Burst, 110);
+            Number(16.4, Burst, 109);
+        }));
+
+    [Fact]
+    public void One_higher_number_that_doesnt_go_on_was_misread() =>
+        Assert.Equal([(5, Mini)], MarksOf(() =>
+        {
+            Used(15, Burst);
+            Number(15, Burst, 54);
+            Number(15.1, Burst, 110);
+            Number(16.1, Burst, 53);
+        }));
+
+    [Fact]
+    public void A_burst_counts_from_when_its_own_slot_went_dark() =>
+        Assert.Equal([(6.1, Burst)], MarksOf(() =>
+        {
+            Used(15, Mini);
+            Ready(15.2, Burst); // came ready between the two
+            Used(16.1, Burst);
+            Number(16.1, Burst, 110);
+            Number(17.6, Burst, 109);
+        }));
+
+    [Fact]
+    public void A_mini_burst_after_which_the_bursts_button_was_still_up_was_none() =>
+        Assert.Equal([(8.4, Burst)], MarksOf(() =>
+        {
+            Used(15, Mini); // as the quickslots came back into view
+            Used(18.4, Burst);
+            Number(18.6, Burst, 110);
+        }));
+
     private void Ready(double at, string id, bool skipped = false, bool missed = false) =>
         _recorder.On(new SkillReady(id, S(at), skipped, missed));
 

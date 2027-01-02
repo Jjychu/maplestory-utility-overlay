@@ -568,7 +568,10 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
     /// </summary>
     private readonly TimeSpan?[] _usedAt = new TimeSpan?[2];
 
-    /// <summary>Whether the first cooldown number read after the slot went dark was the button's own, once read.</summary>
+    /// <summary>
+    /// Whether the cooldown number read after the slot went dark was the button's own, once read. On the burst's slot a
+    /// number that isn't can still be followed by its own (<see cref="BurstCooldowns.MiniShownFirst"/>).
+    /// </summary>
     private readonly bool?[] _numberOk = new bool?[2];
 
     /// <summary>When each button's last use was accepted.</summary>
@@ -609,7 +612,7 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
             {
                 Accept(0, burst);
             }
-            else if (_numberOk[0] == false)
+            else if (_numberOk[0] == false && now - burst >= BurstCooldowns.MiniShownFirst)
             {
                 _usedAt[0] = null;
             }
@@ -800,8 +803,8 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
             {
                 continue;
             }
-            // The first number after the slot went dark tells whose cooldown it is.
-            if (_usedAt[i] is { } at && _numberOk[i] is null && evt.Timestamp >= at && evt.Timestamp - at <= UseVerdictWait)
+            // The first number after the slot went dark tells whose cooldown it is; on the burst's, one that is its own always does.
+            if (_usedAt[i] is { } at && (_numberOk[i] is null || (i == 0 && _numberOk[i] == false)) && evt.Timestamp >= at && evt.Timestamp - at <= UseVerdictWait)
             {
                 _numberOk[i] = evt.Remaining >= OwnCooldowns[i].From && evt.Remaining <= OwnCooldowns[i].To;
             }

@@ -53,6 +53,12 @@ internal static class BurstCooldowns
     /// <summary>A slot's number is read this soon after it went dark, or not at all.</summary>
     public static readonly TimeSpan NumberWait = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// As the burst is used, its slot can show the mini burst's cooldown for a moment before its own (seen in game: 54, and 110
+    /// a tenth of a second later). A number that isn't the burst's is believed once it has stood this long.
+    /// </summary>
+    public static readonly TimeSpan MiniShownFirst = TimeSpan.FromMilliseconds(500);
+
     /// <summary>Two slots that go dark within this of each other went dark from one use.</summary>
     public static readonly TimeSpan PairWithin = TimeSpan.FromMilliseconds(1500);
 

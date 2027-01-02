@@ -65,17 +65,39 @@ internal static class BurstWindows
     public static SavedFight WithoutFalseUses(SavedFight fight)
     {
         var gone = new HashSet<FightMark>();
+        var minis = fight.Marks.Where(m => m.Id == BurstCooldowns.MiniBurstId && m.Type is FightMarkTypes.SkillUsed or FightMarkTypes.SkillReady).OrderBy(m => m.Seconds).ToList();
+        // Until 2027-01-02 a burst was marked as the mini burst's button went dark, which can be just before its own came
+        // ready. The mini burst's button was up then and cooled from there, or the burst's was still cooling until then.
+        bool CameReadyAsUsed(FightMark use, FightMark ready, bool cooling) =>
+            use.Id == BurstCooldowns.BurstId && ready.Seconds - use.Seconds <= BurstCooldowns.PairWithin.TotalSeconds
+            && minis.LastOrDefault(m => m.Seconds <= use.Seconds) is { Type: FightMarkTypes.SkillReady }
+            && (cooling || (minis.FirstOrDefault(m => m.Seconds > use.Seconds) is { Type: FightMarkTypes.SkillReady } next
+                && next.Seconds - use.Seconds >= (BurstCooldowns.MiniBurst.From - BurstCooldowns.Slack).TotalSeconds));
         foreach (var button in fight.Marks.Where(m => IsBurstButton(m.Id) && m.Type is FightMarkTypes.SkillUsed or FightMarkTypes.SkillReady).GroupBy(m => m.Id))
         {
             FightMark? used = null;
+            var (cooling, before) = (false, false); // the button, now and before the use
             foreach (var mark in button.OrderBy(m => m.Seconds))
             {
-                if (mark.Type == FightMarkTypes.SkillReady && used is { } use && mark.Seconds - use.Seconds < ReadyAgain)
+                if (mark.Type == FightMarkTypes.SkillUsed)
                 {
-                    gone.Add(use);
-                    gone.Add(mark);
+                    (used, before, cooling) = (mark, cooling, true);
+                    continue;
                 }
-                used = mark.Type == FightMarkTypes.SkillUsed ? mark : null;
+                if (used is { } use && mark.Seconds - use.Seconds < ReadyAgain)
+                {
+                    if (!CameReadyAsUsed(use, mark, before))
+                    {
+                        gone.Add(use);
+                        gone.Add(mark);
+                        cooling = before;
+                    }
+                }
+                else
+                {
+                    cooling = false;
+                }
+                used = null;
             }
         }
         var uses = fight.Marks.Where(m => IsBurstButton(m.Id) && m.Type == FightMarkTypes.SkillUsed && !gone.Contains(m)).OrderBy(m => m.Seconds).ToList();
@@ -91,13 +113,16 @@ internal static class BurstWindows
         return gone.Count == 0 ? fight : fight with { Marks = [.. fight.Marks.Where(m => !gone.Contains(m))] };
     }
 
-    /// <summary>A burst button that isn't ready this long after it should have been is on a longer cooldown.</summary>
-    private const double ReadyLate = 2;
+    /// <summary>
+    /// A burst button that isn't ready this long after it should have been is on a longer cooldown. After a mini burst both
+    /// were seen ready at the same moment.
+    /// </summary>
+    private const double ReadyLate = 0.5;
 
     /// <summary>
     /// The fight with a burst in place of each mini burst that the cooldowns show was one: the mini burst's button came ready
-    /// again and the burst's didn't, though after a mini burst both do. The number on the burst's slot, which
-    /// tells them apart as the fight is saved, can be misread in the burst's own effects. A mini burst pressed while the burst
+    /// again and the burst's didn't, though after a mini burst both do. Until 2027-01-02 a burst whose slot showed the mini
+    /// burst's cooldown for a moment was saved as one (<see cref="BurstCooldowns.MiniShownFirst"/>). A mini burst pressed while the burst
     /// was still cooling from an earlier use stays one.
     /// </summary>
     public static SavedFight WithBurstsByReady(SavedFight fight)
