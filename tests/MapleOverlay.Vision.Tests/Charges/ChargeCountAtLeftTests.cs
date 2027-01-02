@@ -11,7 +11,7 @@ using MapleOverlay.Vision.Tests.Quickslot;
 namespace MapleOverlay.Vision.Tests.Charges;
 
 /// <summary>
-/// Counts in the bottom-left corner. No real picture of one is known yet: these are the game's own digits, cut with their
+/// Counts in the bottom-left corner. The one real picture (a 15, read right) isn't in the repo: these are the game's own digits, cut with their
 /// outline out of counts at the right and put at the left of other icons of the game. What must not be taken for a count
 /// is real, or drawn with the shapes of the game's fonts.
 /// </summary>
@@ -89,7 +89,7 @@ public class ChargeCountAtLeftTests
         var expected = int.Parse(file.Split('-')[1], CultureInfo.InvariantCulture);
         foreach (var cell in Backgrounds)
         {
-            for (var left = 3; left <= 7; left++)
+            for (var left = 2; left <= 7; left++) // 2 on the one real picture
             {
                 foreach (var scale in new[] { 1, 2 })
                 {

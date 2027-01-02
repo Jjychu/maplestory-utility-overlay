@@ -56,7 +56,7 @@ public static class ChargeCountReader
     private const int MaxDigits = 2;
 
     // At the left: where a digit's left pixels can be, and what sets it apart from the other numbers the game draws there.
-    private const int LeftFrom = 2, LeftTo = 10;
+    private const int LeftFrom = 1, LeftTo = 10;
 
     /// <summary>Lowest match score at the left. Nothing else there reached 0.82 on the fixtures, but for a 1.</summary>
     private const double LeftMinScore = 0.88;
