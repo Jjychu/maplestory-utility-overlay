@@ -557,6 +557,85 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         Array.Clear(_usedAt);
         Array.Clear(_numberOk);
         Array.Clear(_acceptedAt);
+        ForgetNumbers();
+    }
+
+    /// <summary>The last number on the burst's slot since it last went dark, while no use of it is being settled.</summary>
+    private (TimeSpan Remaining, TimeSpan At)? _lastNumber;
+
+    /// <summary>A number that went up to the burst's own cooldown; the next one tells whether it was misread.</summary>
+    private (TimeSpan Remaining, TimeSpan At)? _wentUp;
+
+    /// <summary>Since when the slot shows whole minutes after such a number.</summary>
+    private TimeSpan? _minutesSince;
+
+    private void ForgetNumbers()
+    {
+        _lastNumber = null;
+        _wentUp = null;
+        _minutesSince = null;
+    }
+
+    /// <summary>
+    /// A burst pressed a moment too early uses the mini burst, and pressed again the burst. Both slots are dark by then, so
+    /// no use is seen: the number on the burst's slot goes up to its own cooldown, and counts down from there.
+    /// </summary>
+    private void SeePressedAgain(CooldownRead evt)
+    {
+        _minutesSince = null;
+        if (_usedAt[0] is not null)
+        {
+            _wentUp = null; // a use is being settled: this number is part of it
+        }
+        else if (_wentUp is { } up)
+        {
+            _wentUp = null;
+            if (evt.Remaining < up.Remaining && up.Remaining - evt.Remaining <= BurstCooldowns.RestartSeenWithin
+                && evt.Timestamp - up.At <= BurstCooldowns.RestartSeenWithin)
+            {
+                AcceptPressedAgain(up.At);
+            }
+        }
+        else if (evt.Remaining >= BurstCooldowns.Burst.From && _lastNumber is { } last && evt.Remaining > last.Remaining
+            && evt.Timestamp - last.At <= BurstCooldowns.RestartSeenWithin)
+        {
+            _wentUp = (evt.Remaining, evt.Timestamp);
+        }
+        _lastNumber = (evt.Remaining, evt.Timestamp);
+    }
+
+    /// <summary>The same where the game shows whole minutes: seconds that turn into minutes that stay.</summary>
+    private void SeePressedAgain(CooldownMinutesRead evt)
+    {
+        if (_usedAt[0] is not null || _lastNumber is not { } last || last.Remaining >= TimeSpan.FromMinutes(1))
+        {
+            return;
+        }
+        if (_minutesSince is not { } since)
+        {
+            _minutesSince = evt.Timestamp - last.At <= BurstCooldowns.RestartSeenWithin ? evt.Timestamp : null;
+        }
+        else if (evt.Timestamp - since > BurstCooldowns.RestartSeenWithin)
+        {
+            ForgetNumbers();
+        }
+        else if (BurstCooldowns.OnlyBurst(evt.Minutes, evt.Timestamp - since))
+        {
+            ForgetNumbers();
+            AcceptPressedAgain(since);
+        }
+    }
+
+    private void AcceptPressedAgain(TimeSpan at)
+    {
+        Accept(0, at);
+        if (BurstOf(1).Source == BurstSource.Slot)
+        {
+            // The burst takes over from the mini burst pressed by mistake.
+            _usedAt[1] = null;
+            _burstUntil[1] = null;
+            _iconSeen[1] = false;
+        }
     }
 
     /// <summary>
@@ -810,6 +889,10 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
             }
         }
         SettleUses(evt.Timestamp);
+        if (evt.SkillId == SkillNotifierSettings.BurstReadyId)
+        {
+            SeePressedAgain(evt);
+        }
         WarnBeforeReady(evt);
     }
 
@@ -822,6 +905,10 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
             _numberOk[0] = true;
         }
         SettleUses(evt.Timestamp);
+        if (evt.SkillId == SkillNotifierSettings.BurstReadyId)
+        {
+            SeePressedAgain(evt);
+        }
     }
 
     /// <summary>Which early warnings of a burst or mini burst have been given in its cooldown (key: id and alert).</summary>
@@ -1105,6 +1192,7 @@ public sealed partial class SkillNotifierModule : IFeatureModule, IQuickslotWatc
         {
             _burstIsReady = false;
             _burstLeft = null;
+            ForgetNumbers(); // a use that is seen is told by what comes after it
         }
         if (SkillNotifierSettings.IsReadyCheckId(evt.SkillId))
         {

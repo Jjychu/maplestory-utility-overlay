@@ -59,6 +59,9 @@ internal static class BurstCooldowns
     /// </summary>
     public static readonly TimeSpan MiniShownFirst = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>The number on the burst's slot goes up as the burst is pressed after a mini burst: the two must be read this close together.</summary>
+    public static readonly TimeSpan RestartSeenWithin = TimeSpan.FromSeconds(4);
+
     /// <summary>Two slots that go dark within this of each other went dark from one use.</summary>
     public static readonly TimeSpan PairWithin = TimeSpan.FromMilliseconds(1500);
 
