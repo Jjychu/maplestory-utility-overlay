@@ -14,7 +14,7 @@ A small Windows overlay for MapleStory (GMS, PC). It shows alerts on top of the 
 
 You need Windows (tested on Windows 11) and MapleStory (GMS, PC) in **windowed or borderless** mode. Exclusive fullscreen doesn't work.
 
-1. From [MapleOverlay 1.0.0-beta.9](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.9), download `MapleOverlay-1.0.0-beta.9-win-x64.zip`.
+1. From [MapleOverlay 1.0.0-beta.10](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.10), download `MapleOverlay-1.0.0-beta.10-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
@@ -70,7 +70,7 @@ This is a **beta**, so some features may not work perfectly. The app tells you w
 
 ## Known Issues
 
-In 1.0.0-beta.9:
+In 1.0.0-beta.10:
 
 - Classes whose skill or buff icons look very similar might run into issues, with one icon taken for another.
 - The damage graph has had little use in real fights, so a use or a phase can be missed or counted wrongly. You can rename, merge and delete phases by hand.

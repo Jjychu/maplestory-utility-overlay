@@ -839,8 +839,7 @@ public sealed class FightRecorder(
                 {
                     other = -1;
                 }
-                var number = burstNumbers.Where(n => n.At >= at && n.At - at <= BurstCooldowns.NumberWait)
-                    .Select(n => (TimeSpan?)n.Remaining).FirstOrDefault();
+                var number = NumberAfter(at, burstNumbers);
                 var next = marks.FindIndex((other >= 0 ? other : i) + 1, IsBurst);
                 var id = number is { } left
                     ? left >= BurstCooldowns.Burst.From ? BurstCooldowns.BurstId : BurstCooldowns.MiniBurstId
@@ -848,6 +847,13 @@ public sealed class FightRecorder(
                 LogVerdict(at, other >= 0 ? "both buttons" : marks[i].Id!, id, next >= 0 ? marks[next].At : TimeSpan.MaxValue, burstNumbers, burstMinutes);
                 if (id is not null)
                 {
+                    if (other >= 0 && id == BurstCooldowns.BurstId && marks[other].Id == id)
+                    {
+                        // The burst's own slot went dark last: that was its use, and it may have come ready in between.
+                        marks.RemoveAt(i);
+                        i = other - 1;
+                        continue;
+                    }
                     marks[i] = marks[i] with { Id = id };
                     if (other >= 0)
                     {
@@ -858,10 +864,36 @@ public sealed class FightRecorder(
                 {
                     i = other; // one use, kind not known: both marks stay
                 }
+                else if (marks[i].Id == BurstCooldowns.MiniBurstId && next >= 0 && marks[next].Id == BurstCooldowns.BurstId
+                    && marks[next].At - at < BurstCooldowns.MiniBurst.From - BurstCooldowns.Slack)
+                {
+                    marks.RemoveAt(i); // a mini burst would have put the burst's button on cooldown, and it was still up
+                    i--;
+                }
             }
             AddRestarted(marks, burstNumbers);
             AddRestartedInMinutes(marks, burstNumbers, burstMinutes);
             return marks;
+        }
+
+        // The first number soon after the use, or the burst's own where it took the place of the mini burst's at once.
+        private static TimeSpan? NumberAfter(TimeSpan at, IReadOnlyList<(TimeSpan At, TimeSpan Remaining)> burstNumbers)
+        {
+            var read = burstNumbers.Where(n => n.At >= at).ToList();
+            if (read.Count == 0 || read[0].At - at > BurstCooldowns.NumberWait)
+            {
+                return null;
+            }
+            for (var i = 1; i < read.Count && read[i].At - read[0].At <= BurstCooldowns.MiniShownFirst; i++)
+            {
+                // Counting down from there, or the fight ended: else it was misread.
+                if (read[i].Remaining >= BurstCooldowns.Burst.From
+                    && (i + 1 == read.Count || (read[i + 1].Remaining < read[i].Remaining && read[i].Remaining - read[i + 1].Remaining <= RestartSeenWithin)))
+                {
+                    return read[i].Remaining;
+                }
+            }
+            return read[0].Remaining;
         }
 
         // What was read isn't saved with the fight, so the log has what a wrong verdict came from.

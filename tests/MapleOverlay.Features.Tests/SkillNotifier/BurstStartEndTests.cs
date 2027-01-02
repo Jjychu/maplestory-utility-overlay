@@ -141,6 +141,20 @@ public class BurstStartEndTests
         Assert.False(IsOn(module, 101));
     }
 
+    [Theory]
+    [InlineData(110, true)]
+    [InlineData(53, false)]
+    public void The_mini_bursts_cooldown_shown_for_a_moment_doesnt_rule_the_burst_out(double then, bool burst)
+    {
+        var module = Started(BurstSource.Slot, BurstLength.Timer);
+
+        Publish(new SkillUsed(module.Settings.BurstReady.Id, At));
+        Publish(new CooldownRead(module.Settings.BurstReady.Id, TimeSpan.FromSeconds(54), At));
+        Publish(new CooldownRead(module.Settings.BurstReady.Id, TimeSpan.FromSeconds(then), After(burst ? 0.1 : 1)));
+
+        Assert.Equal(burst, IsOn(module, 5));
+    }
+
     [Fact]
     public void Button_and_icon_go_on_when_the_icon_was_up_before_the_use_was_settled_or_the_detectors_start_over()
     {

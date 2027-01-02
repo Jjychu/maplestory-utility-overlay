@@ -127,10 +127,34 @@ public class FightGraphTests
     [Fact]
     public void A_mini_burst_after_which_only_its_own_button_came_ready_was_the_burst() =>
         Assert.Equal([BurstButton, MiniButton], BurstsOf(FightKind.Boss,
-            // As logged: an Origin burst whose number was misread.
+            // As logged: an Origin burst whose slot showed 54 before 110.
             new(22.824, FightMarkTypes.SkillUsed, MiniButton), new(57.362, FightMarkTypes.SkillsUnseen, null),
             new(80.155, FightMarkTypes.SkillReady, MiniButton), new(83.958, FightMarkTypes.SkillUsed, MiniButton),
             new(140.483, FightMarkTypes.SkillReady, MiniButton), new(140.483, FightMarkTypes.SkillReady, BurstButton)));
+
+    [Fact]
+    public void Bursts_pressed_as_they_came_ready_are_kept_and_what_looked_like_a_mini_burst_before_one_is_not() =>
+        Assert.Equal([(9.765, BurstKind.Burst), (65.531, BurstKind.MiniBurst), (120.932, BurstKind.Burst), (177.255, BurstKind.MiniBurst)],
+            new FightGraph(Graph(200, []).Fight with
+            {
+                Marks = // as logged
+                [
+                    new(6.398, FightMarkTypes.SkillUsed, MiniButton), new(9.765, FightMarkTypes.SkillUsed, MiniButton), new(64.663, FightMarkTypes.SkillReady, MiniButton),
+                    new(65.531, FightMarkTypes.SkillUsed, MiniButton), new(120.331, FightMarkTypes.SkillReady, MiniButton),
+                    new(120.932, FightMarkTypes.SkillUsed, BurstButton), new(121.132, FightMarkTypes.SkillReady, BurstButton), new(176.588, FightMarkTypes.SkillReady, MiniButton),
+                    new(177.255, FightMarkTypes.SkillUsed, MiniButton),
+                ],
+            }).Bursts.Select(b => (b.Time.From, b.Kind)));
+
+    [Theory]
+    [InlineData(50.0, true)] // the burst's button was cooling until then
+    [InlineData(null, false)] // it may have been up all along: scenery taken for a cooldown
+    public void A_last_burst_pressed_as_it_came_ready_is_kept(double? earlier, bool kept)
+    {
+        FightMark[] before = earlier is { } at ? [new(at, FightMarkTypes.SkillUsed, BurstButton), new(at + 55, FightMarkTypes.SkillReady, MiniButton)] : [new(105, FightMarkTypes.SkillReady, MiniButton)];
+        Assert.Equal(kept ? [BurstButton, BurstButton] : [], BurstsOf(FightKind.Boss,
+            [.. before, new(161, FightMarkTypes.SkillUsed, BurstButton), new(162, FightMarkTypes.SkillReady, BurstButton)]));
+    }
 
     [Fact]
     public void A_mini_burst_while_the_burst_was_cooling_stays_one() =>
@@ -140,7 +164,7 @@ public class FightGraphTests
 
     [Theory]
     [InlineData(FightKind.Boss, 84, 75, MiniButton)] // the bar was gone when the burst may have come ready
-    [InlineData(FightKind.Boss, 81, 30, MiniButton)] // used again at once: the burst may have been a moment behind
+    [InlineData(FightKind.Boss, 80.4, 30, MiniButton)] // used again at once: the burst may have been a moment behind
     [InlineData(FightKind.Run, 84, 30, MiniButton)] // a burst before the log started may still have been cooling
     [InlineData(FightKind.Run, 110, 30, BurstButton)] // too long for that
     public void A_mini_burst_stays_one_unless_the_cooldowns_rule_it_out(FightKind kind, double again, double unseen, string expected) =>
