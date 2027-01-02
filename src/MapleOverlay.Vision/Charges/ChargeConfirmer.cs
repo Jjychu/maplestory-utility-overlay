@@ -1,3 +1,4 @@
+using MapleOverlay.Core.Detection;
 using MapleOverlay.Core.Events;
 
 namespace MapleOverlay.Vision.Charges;
@@ -27,7 +28,16 @@ internal sealed class ChargeConfirmer(string id, bool onBar = false)
     private int? _last;
     private int? _published;
     private int _blanks;
+    private bool _atLeft;
     private TimeSpan _blankSince;
+
+    /// <summary>Reads the icon's number, in the corner it was last seen in if it is in doubt (<see cref="ChargeCountReader"/>).</summary>
+    public CountReading Read(CapturedFrame frame, int x, int y, int size)
+    {
+        var reading = ChargeCountReader.Look(frame, x, y, size, _atLeft);
+        _atLeft = reading.Value is null ? _atLeft : reading.AtLeft;
+        return reading;
+    }
 
     public void Look(int? read, bool sure, TimeSpan timestamp, IEventPublisher events)
     {

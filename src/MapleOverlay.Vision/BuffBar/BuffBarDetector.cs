@@ -331,9 +331,8 @@ public sealed class BuffBarDetector : IDetector
                 events.Publish(new ChargeIconSeen(tracked.Id, box, frame.Timestamp));
             }
         }
-        var sure = false;
-        var read = match is null ? null : ChargeCountReader.Read(frame, match.X, match.Y, match.Width, out sure);
-        tracked.Count.Look(read, sure, frame.Timestamp, events);
+        var read = match is null ? default : tracked.Count.Read(frame, match.X, match.Y, match.Width);
+        tracked.Count.Look(read.Value, read.IsSure, frame.Timestamp, events);
     }
 
     private static BuffMatch NoMatch(Tracked tracked) =>
