@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -9,13 +10,13 @@ using Visual = Windows.UI.Composition.Visual;
 
 namespace MapleOverlay.App.Alerts;
 
-/// <summary>A picture that Windows has, to show as many times as wanted, and its size in pixels.</summary>
-internal readonly record struct PartPicture(CompositionBrush Brush, int Width, int Height);
+/// <summary>A picture that Windows has, to show as many times as wanted, and its size.</summary>
+internal readonly record struct PartPicture(CompositionBrush Brush, double Width, double Height);
 
 /// <summary>
 /// Makes the parts of a screen glow that Windows moves (<see cref="CompositionGlowWindow"/>): WPF draws each picture once, then <see cref="Add"/> shows it
 /// and <see cref="Loop(Visual, string, double, double, Func{double, double}, int)"/> or <see cref="Once"/> moves it. What moves costs Windows about the same each,
-/// however small: some tens of parts are fine, hundreds are not.
+/// however small: some tens of parts are fine, hundreds are not. All sizes are WPF's units (pixels at 100% display scaling), so a look is as large as its WPF one.
 /// </summary>
 internal sealed class CompositionParts
 {
@@ -24,11 +25,14 @@ internal sealed class CompositionParts
     private readonly CompositionEasingFunction _linear;
     private readonly CompositionEasingFunction _jump;
     private readonly double _speed;
+    private readonly double _scale;
 
     private CompositionParts(CompositionStage stage, CompositionLook look, PixelRect bounds, double speed)
     {
         (_stage, _look, _speed) = (stage, look, speed is > 0 and <= 4 ? speed : 1);
-        (Width, Height) = (bounds.Width, bounds.Height);
+        _scale = ScaleAt(bounds);
+        (Width, Height) = (bounds.Width / _scale, bounds.Height / _scale);
+        look.Root.Scale = new Vector3((float)_scale, (float)_scale, 1);
         _linear = look.Hold(stage.Compositor.CreateLinearEasingFunction());
         _jump = look.Hold(stage.Compositor.CreateStepEasingFunction(1)); // stays, and is there at once at the end
     }
@@ -49,7 +53,7 @@ internal sealed class CompositionParts
         }
     }
 
-    /// <summary>The screen's size in pixels; (0, 0) is its top left.</summary>
+    /// <summary>The screen's size; (0, 0) is its top left.</summary>
     public double Width { get; }
 
     public double Height { get; }
@@ -201,10 +205,32 @@ internal sealed class CompositionParts
 
     private PartPicture Upload(System.Windows.Media.Visual visual, double width, double height)
     {
-        var picture = new RenderTargetBitmap(Math.Max(1, (int)Math.Ceiling(width)), Math.Max(1, (int)Math.Ceiling(height)), 96, 96, PixelFormats.Pbgra32);
+        var picture = new RenderTargetBitmap(
+            Math.Max(1, (int)Math.Ceiling(width * _scale)), Math.Max(1, (int)Math.Ceiling(height * _scale)), 96 * _scale, 96 * _scale, PixelFormats.Pbgra32);
         picture.Render(visual);
         var brush = _look.Hold(_stage.Compositor.CreateSurfaceBrush(_look.Hold(_stage.Upload(picture))));
         brush.Stretch = CompositionStretch.Fill; // else it keeps its shape in a part of another one
-        return new PartPicture(brush, picture.PixelWidth, picture.PixelHeight);
+        return new PartPicture(brush, picture.PixelWidth / _scale, picture.PixelHeight / _scale);
     }
+
+    /// <summary>The display scaling where <paramref name="bounds"/> is (1.5 for 150%).</summary>
+    private static double ScaleAt(PixelRect bounds)
+    {
+        var place = new Edges { Left = bounds.X, Top = bounds.Y, Right = bounds.X + bounds.Width, Bottom = bounds.Y + bounds.Height };
+        return GetDpiForMonitor(MonitorFromRect(in place, NearestMonitor), 0, out var dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1;
+    }
+
+    private const uint NearestMonitor = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Edges
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromRect(in Edges place, uint otherwise);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
 }

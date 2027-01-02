@@ -27,13 +27,13 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     [
         ScreenGlowPattern.Rain,
         ScreenGlowPattern.Embers,
-        ScreenGlowPattern.PetalFall,
         ScreenGlowPattern.Aurora,
-        ScreenGlowPattern.Scanline,
-        ScreenGlowPattern.CinemaBars,
         ScreenGlowPattern.SparkleEdge,
+        ScreenGlowPattern.Scanline,
+        ScreenGlowPattern.PetalFall,
         ScreenGlowPattern.Fireflies,
         ScreenGlowPattern.Fireworks,
+        ScreenGlowPattern.CinemaBars,
         ScreenGlowPattern.CornerBlooms,
         ScreenGlowPattern.Sandstorm,
     ];
@@ -185,6 +185,21 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
         var next = FlashService.Composed(OffScreen, Color, Look);
         Assert.NotNull(next);
         next.Close();
+    });
+
+    [Fact]
+    public void Warming_up_makes_the_graphics_device_before_the_first_glow() => StaThread.Run(() =>
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        FlashService.WarmUp();
+        var warming = clock.ElapsedMilliseconds;
+        var stage = CompositionStage.Current;
+        clock.Restart();
+        var window = FlashService.Composed(OffScreen, Color, Look);
+        output.WriteLine($"Warming up took {warming} ms, the first glow after it {clock.ElapsedMilliseconds} ms");
+        Assert.NotNull(window);
+        Assert.Same(stage, CompositionStage.Current);
+        window.Close();
     });
 
     [Fact]

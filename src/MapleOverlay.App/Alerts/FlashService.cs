@@ -391,6 +391,12 @@ internal sealed partial class FlashService : IFlashService
 
     private static bool _compositionFailed;
 
+    /// <summary>
+    /// Opens and closes a glow that Windows moves, out of sight, so the first real one doesn't wait for its graphics device (about 0.2 s). On the UI thread.
+    /// </summary>
+    internal static void WarmUp() =>
+        Composed(new PixelRect(-32000, -32000, 64, 64), new AlertColor(255, 255, 255), new ScreenGlowLook(ScreenGlowPattern.Rain))?.Close();
+
     /// <summary>A screen glow that Windows moves, or null if its look has to be drawn by WPF, or Windows can't show it.</summary>
     /// <param name="make">Makes the look instead of <see cref="ScreenBorder.Composed"/> (for tests).</param>
     internal static CompositionGlowWindow? Composed(
