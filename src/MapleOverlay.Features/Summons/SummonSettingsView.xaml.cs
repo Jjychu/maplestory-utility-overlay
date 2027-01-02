@@ -204,6 +204,7 @@ public partial class SummonSettingsView : UserControl
         if (_picked.Count > 1 ? _group?.Summons.SequenceEqual(Edited) != true || !HasDetail
             : _group is not null || (DetailHost.Content as FrameworkElement)?.DataContext != _selected)
         {
+            var tall = _group is not null && _picked.Count > 1 && DetailHost.MinHeight > 0; // trying the tabs again at each click is slow
             ShowGroup(_picked.Count > 1 ? new SummonGroup(Edited) : null);
             if (_selected is null)
             {
@@ -220,7 +221,10 @@ public partial class SummonSettingsView : UserControl
             DetailHost.Content = built;
             Part<RadioButton>(_tab + "Tab").IsChecked = true;
             ShowTab();
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepPageHeight(built));
+            if (!tall)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepPageHeight(built));
+            }
         }
         if (_group is not null)
         {
@@ -246,6 +250,10 @@ public partial class SummonSettingsView : UserControl
         foreach (var name in new[] { "Alerts", "Glow", "Border" })
         {
             Part<FrameworkElement>(name + "Panel").Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (_group is not null)
+        {
+            Part<FrameworkElement>("TestButton").Visibility = _tab == "Border" ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -659,6 +667,15 @@ public partial class SummonSettingsView : UserControl
 
     private void OnTestClick(object sender, RoutedEventArgs e)
     {
+        if (sender is FrameworkElement { Tag: SummonGroup group })
+        {
+            PendingChanges.Apply((DependencyObject)DetailHost.Content);
+            if (_alerts is not null && group.Summons.FirstOrDefault(s => s.BorderGlow) is { } first)
+            {
+                ScreenGlowLimits.Flash(_alerts.Flash, first.BorderGlowOptions);
+            }
+            return;
+        }
         if (sender is FrameworkElement { Tag: Summon summon })
         {
             _test(summon);

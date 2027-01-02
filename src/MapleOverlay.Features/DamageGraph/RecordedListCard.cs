@@ -470,7 +470,7 @@ internal sealed class RecordedListCard : Border
         var charges = new CheckBox
         {
             Content = "Has Charges", IsChecked = skill.HasCharges, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = "Log a use each time the number in the icon's bottom-right corner goes down",
+            ToolTip = "Log a use each time the number in the icon's bottom corner goes down",
         };
         charges.SetResourceReference(StyleProperty, "Switch");
         var most = new NumberBox

@@ -362,7 +362,16 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     /// <summary>The layer the open tab edits, or null when that tab has none.</summary>
     private IScreenGlowChoice? Layer => LayerOf(_tab);
 
-    private IScreenGlowChoice? LayerOf(int tab) => _group is not null ? _group.At(tab) : ScreenGlowLayers.At(_choice, tab);
+    private IScreenGlowChoice? LayerOf(int tab) => _group is not null ? _group.At(PlaceOf(tab)) : ScreenGlowLayers.At(_choice, PlaceOf(tab));
+
+    // Layer 1 switched off moves layer 2 into its place. Here each stays in its own row: the box clicked is the one that
+    // goes empty, not the other.
+    private bool _swapped;
+
+    /// <summary>Where the layer of a row is kept (<see cref="ScreenGlowLayers"/>).</summary>
+    private int PlaceOf(int tab) => _swapped && tab != GlowTab ? 1 - tab : tab;
+
+    private bool? Uses(int tab) => _group is null ? LayerOf(tab) is not null : _group.Uses(PlaceOf(tab));
 
     /// <summary>Whether there are layers to switch on and off besides the first.</summary>
     private bool HasLayers => _second is not null || _group is not null;
@@ -392,7 +401,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         }
         else
         {
-            change(layer);
+            ChangesTogether.Make(() => change(layer));
         }
     }
 
@@ -407,7 +416,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     internal void Use(bool on)
     {
         _filling = true; // one change at a time would show a half-moved layer
-        Each(c => ScreenGlowLayers.Use(c, _tab, on));
+        var place = PlaceOf(_tab);
+        var movesUp = !on && place == 0 && Uses(PlaceOf(1)) != false;
+        Each(c => ScreenGlowLayers.Use(c, place, on));
+        _swapped ^= movesUp;
         _filling = false;
         Refresh();
     }
@@ -421,7 +433,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         }
         else
         {
-            change(_choice);
+            ChangesTogether.Make(() => change(_choice));
         }
     }
 
@@ -468,6 +480,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         _filling = true; // one change at a time would show a half-applied preset
         Each(preset.ApplyTo);
         _filling = false;
+        _swapped = false;
         _tab = ScreenGlowLimits.IsBasic(_choice.Pattern) ? GlowTab : 0;
         Refresh();
     }
@@ -593,6 +606,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     {
         _filling = true;
         SelectPreset();
+        _swapped &= LayerOf(1) is not null; // with neither left there is nothing to keep in its row
         var layer = Layer;
         for (var i = 0; i < _tabs.Length; i++)
         {
@@ -600,8 +614,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         }
         for (var i = 0; i < _uses.Length; i++)
         {
-            var on = _group is null ? LayerOf(i) is not null : _group.Uses(i);
-            var needsFirst = i == 1 && LayerOf(0) is null;
+            var on = Uses(i);
+            var needsFirst = PlaceOf(i) == 1 && LayerOf(PlaceOf(0)) is null;
             _uses[i].IsChecked = on;
             _uses[i].IsEnabled = HasLayers && (on == true ? (_group?.Layers ?? [_choice]).Any(c => ScreenGlowLayers.Active(c).Count > 1) : !needsFirst);
             _uses[i].ToolTip = _uses[i].IsEnabled ? null : needsFirst ? "Use Layer 1 first." : "A screen effect has at least one layer.";

@@ -17,12 +17,19 @@ internal sealed class IconLook
     /// <summary>The same for the frame around the corner the number is in, which a cover may hide alone.</summary>
     public const double CornerAlike = 0.5;
 
-    private const int Cells = 16, Corner = 7; // the number is right of and below this cell
+    private const int Cells = 16, Corner = 7; // the number is right of and below this cell, or as far from the other side
     private const int Depth = 3; // pixels of the frame no digit reaches, at the size of 32
     private double[]? _look;
     private double[]? _corner;
 
-    public void Learn(CapturedFrame frame, QuickslotBox box) => (_look, _corner) = (Look(frame, box), Edge(frame, box));
+    /// <summary>The number is in the icon's bottom-left corner, as far as known.</summary>
+    public bool NumberAtLeft { get; private set; }
+
+    public void Learn(CapturedFrame frame, QuickslotBox box, bool numberAtLeft)
+    {
+        NumberAtLeft = numberAtLeft;
+        (_look, _corner) = (Look(frame, box), Edge(frame, box));
+    }
 
     /// <summary>
     /// True if the icon is in sight, its corner included. Before its look is known, whether an icon's frame is there.
@@ -46,8 +53,8 @@ internal sealed class IconLook
         return cells;
     }
 
-    // The bottom and the right edge beside the number, line by line from the outside in.
-    private static double[] Edge(CapturedFrame frame, QuickslotBox box)
+    // The bottom and the side edge beside the number, line by line from the outside in.
+    private double[] Edge(CapturedFrame frame, QuickslotBox box)
     {
         var (right, bottom) = (box.X + box.Width, box.Y + box.Height);
         var (fromX, fromY) = (box.X + (box.Width * 9 / 16), box.Y + (box.Height * 9 / 16));
@@ -57,6 +64,12 @@ internal sealed class IconLook
         {
             var (near, far) = (i * box.Width / 32, (i + 1) * box.Width / 32);
             far = Math.Max(far, near + 1);
+            if (NumberAtLeft)
+            {
+                lines[i] = Mean(frame, box.X + right - toX, bottom - far, box.X + right - fromX, bottom - near);
+                lines[Depth + i] = Mean(frame, box.X + near, fromY, box.X + far, toY);
+                continue;
+            }
             lines[i] = Mean(frame, fromX, bottom - far, toX, bottom - near);
             lines[Depth + i] = Mean(frame, right - far, fromY, right - near, toY);
         }
@@ -79,17 +92,18 @@ internal sealed class IconLook
     }
 
     // How alike the rows are on average, rows with more to see counting more.
-    private static double Likeness(double[] known, double[] now)
+    private double Likeness(double[] known, double[] now)
     {
         double sum = 0, weights = 0;
         for (var y = 0; y < Cells; y++)
         {
             var length = y < Cells * 9 / 16 ? Cells : Corner;
-            var before = known.AsSpan(y * Cells, length);
+            var from = (y * Cells) + (NumberAtLeft ? Cells - length : 0);
+            var before = known.AsSpan(from, length);
             var weight = Spread(before);
             if (weight >= 12) // a plain row says nothing
             {
-                sum += weight * Correlation(before, now.AsSpan(y * Cells, length));
+                sum += weight * Correlation(before, now.AsSpan(from, length));
                 weights += weight;
             }
         }

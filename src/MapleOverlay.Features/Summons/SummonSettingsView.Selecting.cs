@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using MapleOverlay.Core.Alerts;
 using MapleOverlay.Features.Common;
 
 namespace MapleOverlay.Features.Summons;
@@ -39,7 +40,7 @@ public partial class SummonSettingsView
     internal IReadOnlyList<Summon> Edited =>
         _selecting ? [.. Settings.Summons.Where(_picked.Contains)] : _selected is null ? [] : [_selected];
 
-    private bool IsWritingSeveral => _editingSeveral || _group is { Writing: true };
+    private bool IsWritingSeveral => _editingSeveral || _group is { Writing: true } or { ScreenGlow.Writing: true };
 
     private void AddSelectButtons(Panel buttons)
     {
@@ -222,12 +223,16 @@ public partial class SummonSettingsView
     /// <summary>Takes out of the editor what is one summon's own.</summary>
     private static void MakeForGroup(FrameworkElement detail, SummonGroup group)
     {
-        foreach (var name in new[] { "TestButton", "SummonIcon", "RenameButton", "NameBox", "SlotRow", "CalibrateSummonButton", "GlowPreview" })
+        foreach (var name in new[] { "SummonIcon", "RenameButton", "NameBox", "SlotRow", "CalibrateSummonButton", "GlowPreview" })
         {
             if (LogicalTreeHelper.FindLogicalNode(detail, name) is FrameworkElement { Parent: Panel panel } part)
             {
                 panel.Children.Remove(part);
             }
+        }
+        if (LogicalTreeHelper.FindLogicalNode(detail, "TestButton") is Button test)
+        {
+            test.ToolTip = "Show the screen effect now: that of the first selected summon that has it on";
         }
         if (LogicalTreeHelper.FindLogicalNode(detail, "UndoSummonButton") is Button undo)
         {
@@ -267,10 +272,13 @@ public partial class SummonSettingsView
         _editingSeveral = true;
         try
         {
-            foreach (var summon in summons)
+            ChangesTogether.Make(() =>
             {
-                change(summon);
-            }
+                foreach (var summon in summons)
+                {
+                    change(summon);
+                }
+            });
         }
         finally
         {
