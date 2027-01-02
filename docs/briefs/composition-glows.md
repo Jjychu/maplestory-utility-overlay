@@ -95,7 +95,7 @@ So the detectors don't cause the spike, and icon glows cost little once they are
 - **The graphics device is made when the app starts** (`FlashService.WarmUp`), once the UI thread is idle: about 0.5 s in a test process, after which the first glow took 21 ms to open.
 - **Measured on a 164 Hz screen.** Windows moves the parts at the screen's own rate (WPF's are kept to 20 a second), so `dwm.exe` probably takes less on a 60 Hz one. Not measured for these; for icon glows it does (see below).
 - **Display scaling:** sizes are in WPF's units, so the parts are as large as WPF's above 100% too. Not tried at another scaling.
-- **Not checked:** the nine in a fight, and the game's frame rate with them.
+- **Not checked:** each of the nine in a fight (the maintainer's own setup looked right in one on 2027-01-02, styles not noted), and the game's frame rate with them.
 
 **The moving glows that WPF still draws** (`GlowCostBenchmark.Drawn`, 2027-01-02, the game running, the overlay closed, median of 3 rounds). App CPU in percent of one core and the app's graphics card use; `dwm.exe` was within 10 points of nothing for all, and each took 70-100 ms to open:
 
@@ -146,7 +146,7 @@ The six that draw in and then hold still (Blade cuts, Constellation, Blossom bra
 - **The two talismans and Chaos burst open slower than with WPF** (up to 0.1 s more on the UI thread), as all their pictures are drawn first.
 - **What looks different:** Constellation drift's chain sways as one; Mist slides and doesn't change shape; Talisman burst breaks into 40 shards instead of 80; the claws have no bright picture as they land; Collapsing star's dust comes in 24 swirls; Spell circle lights up in pieces; Diamond dust has 72 stars that twinkle more often. The rest is the same by eye on pictures of the screen. The looks go round the same few seconds again where WPF's drew new random numbers.
 - **Choppy on purpose saves nothing:** Bloom and Petal gust held still between 12 or 20 steps a second cost the same as at the full rate (`dwm.exe` 39.4 and 45.0 at 12, 38.5 and 40.9 at the full rate). So a frame rate setting would be for the look only. One was added for that, for each layer of a screen effect: Smooth or Choppy (2027-01-02 row in decisions.md).
-- **Not checked:** these 14 in a fight, and the game's frame rate with them.
+- **Not checked:** each of these 14 in a fight (see the nine above), and the game's frame rate with them.
 
 **Icon glows** (2027-01-02, the game and the overlay running; `GlowCostBenchmark.Icons`, `Icons_with_a_screen_glow`, `Icon_styles`). Five at once: Clashing steel, Sparkle, Confetti burst, Shine sweep and Orbit, a window each. CPU in percent of one core, medians of 4 rounds:
 

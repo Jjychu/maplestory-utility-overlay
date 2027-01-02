@@ -30,7 +30,7 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
     private string _tab = "Alerts";
     private readonly TextBlock _character = Muted("");
     private readonly TextBlock _empty = Muted(
-        "Nothing tracked yet. Add a skill or a buff to show the number in its icon's bottom-right corner, large, anywhere on your screen.");
+        "Nothing tracked yet. Add a skill or a buff to show the number in a bottom corner of its icon, large, anywhere on your screen.");
     private readonly Button _addSkill = new() { Content = "+ Quickslot Skill", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _addBuff = new() { Content = "+ Buff" };
     private readonly StackPanel _add = new() { Orientation = Orientation.Horizontal };
@@ -765,7 +765,7 @@ public sealed class ChargeSettingsView : UserControl, ISectionedSettingsView
             return;
         }
         var picked = await Quickslots.PickSlotsAsync(new SlotPickRequest(
-            "Pick the Skills to Track", "Click each skill that shows a number in its bottom-right corner.",
+            "Pick the Skills to Track", "Click each skill that shows a number in a bottom corner.",
             Taken(), Current: null, Multiple: true, Room: ChargeTrackerModule.MaxSkills - _module.Skills.Count));
         foreach (var slot in picked)
         {
