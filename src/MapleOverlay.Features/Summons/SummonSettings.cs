@@ -1417,7 +1417,7 @@ public sealed class SummonSettings : IRecentColors
         }
     }
 
-    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    private void Raise(string name) => ChangesTogether.Then(this, name, () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name)));
 }
 
 /// <summary>What all characters share (the module's own settings section).</summary>

@@ -95,7 +95,7 @@ public sealed partial class BossBindModule : IFeatureModule
         }
         _context = context;
         Settings.CopyFrom(context.Settings.Get<BossBindSettings>());
-        Settings.PropertyChanged += (_, _) => context.Settings.Set(Settings);
+        Settings.PropertyChanged += (_, _) => ChangesTogether.Then(this, "save", () => context.Settings.Set(Settings));
     }
 
     public void Start()

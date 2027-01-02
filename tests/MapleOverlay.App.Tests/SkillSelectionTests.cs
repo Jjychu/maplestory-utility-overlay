@@ -46,6 +46,8 @@ public class SkillSelectionTests
 
     private sealed record Setup(Window Window, SkillNotifierSettingsView View, SkillNotifierSettings Settings, Actions Actions)
     {
+        public List<(WatchedSkill Skill, string Tab)> Tested { get; init; } = [];
+
         public IReadOnlyList<WatchedSkill> Skills => Settings.Skills;
 
         public DependencyObject Detail => (DependencyObject)((ContentControl)View.FindName("DetailHost")).Content;
@@ -71,7 +73,8 @@ public class SkillSelectionTests
         var bar = new FakeQuickslots();
         bar.SetUp(12);
         var actions = new Actions();
-        var view = new SkillNotifierSettingsView(settings, _ => { }, bar, alerts: new RealAlerts(), actions: actions);
+        var tested = new List<(WatchedSkill, string)>();
+        var view = new SkillNotifierSettingsView(settings, _ => { }, bar, alerts: new RealAlerts(), actions: actions, testPart: (skill, tab, _) => tested.Add((skill, tab)));
         var host = new Grid { Children = { view } };
         host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         host.SetResourceReference(Panel.BackgroundProperty, "Theme.Bg");
@@ -85,7 +88,7 @@ public class SkillSelectionTests
         try
         {
             Rest();
-            test(new Setup(window, view, settings, actions));
+            test(new Setup(window, view, settings, actions) { Tested = tested });
         }
         finally
         {
@@ -107,7 +110,7 @@ public class SkillSelectionTests
         page.View.Pick(page.Skills[2]);
         Rest();
         Assert.Equal(("2 selected", "2 Skills Selected"), (Named<TextBlock>(page.View, "BarSummary").Text, Named<TextBlock>(page.Detail, "NameText").Text));
-        foreach (var gone in new[] { "RenameButton", "StatusRow", "TestButton", "SkillIconButton" })
+        foreach (var gone in new[] { "RenameButton", "StatusRow", "SkillIconButton" })
         {
             Assert.Null(LogicalTreeHelper.FindLogicalNode(page.Detail, gone));
         }
@@ -280,6 +283,82 @@ public class SkillSelectionTests
         Assert.All(page.Skills, s => Assert.NotNull(ScreenGlowLayers.At(s.BorderGlowOptions, ScreenGlowLayers.Glow)));
         Assert.Equal((ScreenGlowPattern.Edges, ScreenGlowPattern.Rain, ScreenGlowPattern.Rain), (a.BorderPattern, b.BorderPattern, c.BorderPattern));
         Assert.True(uses[2].IsChecked);
+    });
+
+    private static List<CheckBox> UseBoxes(DependencyObject detail) =>
+        [.. All<CheckBox>(All<ScreenGlowOptionsView>(detail).Single()).Where(x => System.Windows.Automation.AutomationProperties.GetName(x).StartsWith("Use ", StringComparison.Ordinal))];
+
+    [Fact]
+    public void A_layers_box_switches_that_layer_whichever_is_open_and_each_switch_or_cancel_saves_once() => OnPage(4, page =>
+    {
+        foreach (var skill in page.Skills)
+        {
+            (skill.BorderGlow, skill.BorderPattern, skill.BorderColor) = (true, ScreenGlowPattern.Vignette, "#FF0000");
+        }
+        var before = page.Skills.Select(s => System.Text.Json.JsonSerializer.Serialize(s)).ToList();
+        page.View.PickAll();
+        page.Open("Border");
+        var saves = 0;
+        page.Settings.PropertyChanged += (_, _) => saves++;
+        var uses = UseBoxes(page.Detail);
+
+        void Switch(int row, params bool?[] shown)
+        {
+            saves = 0;
+            Press(uses[row]);
+            Assert.Equal(shown, uses.Select(u => u.IsChecked));
+            Assert.Equal(1, saves);
+            Rest();
+        }
+
+        Switch(0, true, false, true);
+        Switch(1, true, true, true);
+        page.Skills.ToList().ForEach(s => ScreenGlowLayers.At(s.BorderGlowOptions, 1)!.GlowColor = "#0000FF");
+        All<ScreenGlowOptionsView>(page.Detail).Single().Pick(ScreenGlowOptionsView.GlowTab);
+        Switch(0, false, true, true); // not layer 2 in its place
+        Switch(2, false, true, false);
+        Assert.All(page.Skills, s => Assert.Equal("#0000FF", s.BorderColor));
+        Switch(0, true, true, false);
+        Switch(1, true, false, false);
+        Switch(1, true, true, false);
+        Switch(2, true, true, true);
+        Assert.All(page.Skills, s => Assert.Equal("#FF0000", ScreenGlowLayers.At(s.BorderGlowOptions, ScreenGlowLayers.Glow)!.GlowColor));
+
+        saves = 0;
+        page.View.CancelSelecting();
+        Assert.Equal(1, saves);
+        Assert.All(page.Skills, s => Assert.Equal((ScreenGlowPattern.Vignette, 1), (s.BorderPattern, ScreenGlowLayers.Active(s.BorderGlowOptions).Count)));
+        Assert.Equal(before.Count, page.Skills.Count);
+    });
+
+    [Fact]
+    public void A_layer_switched_off_everywhere_while_its_page_is_loading_does_no_harm() => OnPage(3, page =>
+    {
+        page.Skills.ToList().ForEach(s => (s.BorderGlow, s.BorderPattern) = (true, ScreenGlowPattern.Edges));
+        page.View.PickAll();
+        page.Open("Border");
+        var uses = UseBoxes(page.Detail);
+        Press(uses[0]);
+        Press(uses[2]);
+        Press(uses[2]);
+        Press(uses[2]);
+        Rest();
+        Assert.Equal([true, false, false], uses.Select(u => u.IsChecked));
+    });
+
+    [Fact]
+    public void Several_skills_can_test_their_screen_effect_but_nothing_else() => OnPage(3, page =>
+    {
+        page.Skills[1].BorderGlow = true;
+        page.View.PickAll();
+        var test = Named<Button>(page.Detail, "TestButton");
+        foreach (var (tab, shown) in new[] { ("Alerts", false), ("Glow", false), ("Border", true) })
+        {
+            page.Open(tab);
+            Assert.Equal(shown, test.IsVisible);
+        }
+        Click(test);
+        Assert.Equal([(page.Skills[1], "Border")], page.Tested);
     });
 
     [Fact]

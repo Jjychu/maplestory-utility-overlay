@@ -128,10 +128,13 @@ internal sealed class SkillGroup : ISoundChoice, IGlowColorChoice, IGlowPreviewC
         Writing = true;
         try
         {
-            foreach (var skill in Skills)
+            ChangesTogether.Make(() =>
             {
-                change(skill);
-            }
+                foreach (var skill in Skills)
+                {
+                    change(skill);
+                }
+            });
         }
         finally
         {
