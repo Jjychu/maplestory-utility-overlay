@@ -252,7 +252,7 @@ internal sealed partial class FightGraphPane : UserControl
     }
 
     // What is set up now is the active character's: another one's Origin has the same id and another icon.
-    private bool GiveColors() => _options.GiveColors([.. _graph!.SkillIds.Where(id => id != _graph.OriginSkill)], RowsOf, id => RowsOf == _character ? _looks.Color(id) : null);
+    private bool GiveColors() => _options.GiveColors([.. _graph!.SkillIds.Where(id => id != _graph.OriginSkill)], RowsOf, id => _looks.Color(id, _graph.Fight, ownOnly: RowsOf != _character));
 
     /// <summary>Shows the fight the browser is at.</summary>
     public void Refresh()

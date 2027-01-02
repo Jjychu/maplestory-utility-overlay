@@ -1,6 +1,7 @@
 using MapleOverlay.App.Pipeline;
 using MapleOverlay.Calibration;
 using MapleOverlay.Core;
+using MapleOverlay.Core.Calibration;
 using MapleOverlay.Features.DamageGraph;
 
 namespace MapleOverlay.App.FightVideos;
@@ -32,30 +33,30 @@ internal sealed record FightVideoSetup
     /// <summary>Whether the calibrated icons (buffs, the bind) are looked for.</summary>
     public bool UsesIcons { get; init; }
 
+    /// <summary>The icons boxed in the video itself, in place of the calibrated ones; null for none.</summary>
+    public CalibrationProfile? Icons { get; init; }
+
+    /// <summary>
+    /// Pictures from the video of what is looked for, by its id (<see cref="KnownIcons.BossBind"/> for the bind). They are
+    /// saved with the fights, as nothing set up for the game need have them.
+    /// </summary>
+    public IReadOnlyDictionary<string, TemplateImageData> Pictures { get; init; } = new Dictionary<string, TemplateImageData>();
+
+    /// <summary>Those of what is in a fight; null for none.</summary>
+    public IReadOnlyDictionary<string, RecordedPicture>? PicturesIn(SavedFight fight)
+    {
+        ArgumentNullException.ThrowIfNull(fight);
+        var seen = fight.Marks.Select(m => m.Type is FightMarkTypes.BindAppeared ? KnownIcons.BossBind : m.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var pictures = Pictures.Select(p => (Id: RecordedSkill.IdInFight(p.Key), Picture: RecordedPicture.From(p.Value)!))
+            .Where(p => seen.Contains(p.Id)).ToDictionary(p => p.Id, p => p.Picture, StringComparer.Ordinal);
+        return pictures.Count > 0 ? pictures : null;
+    }
+
+    /// <summary>Whether there is a buff to look for, which takes its icon.</summary>
+    public bool HasBuffs => Buffs.Count > 0 || Features.Any(f => f.IsOn && f.Items.Any(i => i is { IsOn: true, IsBuff: true }));
+
     /// <summary>Damage and boss HP only.</summary>
     public static FightVideoSetup DamageOnly { get; } = new();
-
-    // It is in saved fights: never change it.
-    internal const string OriginId = RecordedSkill.OriginId;
-
-    /// <summary>The slots of the burst, the mini burst and the origin skill; any of them can be left out.</summary>
-    public static FightVideoSetup Slots(QuickslotSlot? burst, QuickslotSlot? mini, QuickslotSlot? origin)
-    {
-        var watches = new List<QuickslotWatch>();
-        var items = new List<WatchedItem>();
-        void Add(string id, string name, QuickslotSlot? slot, bool isBurst)
-        {
-            if (slot is not null)
-            {
-                watches.Add(new QuickslotWatch(id, slot, Icon: null, NoFlash: isBurst, RecordOnly: true));
-                items.Add(new WatchedItem(id, name, slot));
-            }
-        }
-        Add(DamageGraphModule.BurstSkillId, "Burst", burst, isBurst: true);
-        Add(DamageGraphModule.MiniBurstSkillId, "Mini Burst", mini, isBurst: true);
-        Add(OriginId, "Origin", origin, isBurst: false);
-        return new FightVideoSetup { Quickslots = watches, Features = [new WatchedFeature("Video", true, items)] };
-    }
 }
 
 /// <summary>How the game's UI is drawn in a video.</summary>

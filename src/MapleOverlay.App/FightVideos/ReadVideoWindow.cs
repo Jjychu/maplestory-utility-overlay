@@ -3,9 +3,10 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using MapleOverlay.App.Calibration;
 using MapleOverlay.App.Characters;
-using MapleOverlay.App.Quickslots;
 using MapleOverlay.App.Theme;
+using MapleOverlay.Calibration;
 using MapleOverlay.Capture.Video;
 using MapleOverlay.Core;
 using MapleOverlay.Features.DamageGraph;
@@ -25,20 +26,26 @@ internal sealed class ReadVideoWindow : Window
     private readonly Func<string, FightVideoJob> _jobFor;
     private readonly Func<string, FightVideoSetup> _setupOf;
     private readonly Func<IReadOnlyList<SavedFight>, Task> _keep;
+    private readonly OwnVideoSetupStore? _setups;
     private readonly TextBlock _file = new() { Text = "No video picked", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly SectionPicker _section = new() { Width = 560 };
     private readonly StackPanel _choices = new();
     private readonly RadioButton _damage = Choice("Damage and Boss HP Only", isOn: true);
-    private readonly RadioButton _slots = Choice("Also the Burst, Mini Burst and Origin");
+    private readonly RadioButton _slots = Choice("Also the Burst, Mini, Origin, Ascent and RoR");
     private readonly RadioButton _character = Choice("Everything Set Up for a Character");
+    private readonly RadioButton _own = Choice("Burst, Mini, Origin, Ascent, RoR, Other Skills, Buffs and Bind");
+    private readonly Button _setUp = new() { Content = "Set Up", Padding = new Thickness(12, 4, 12, 4), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _ownSum = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
     private readonly ComboBox _characters = new() { Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Slot[] _picks = [new("Burst"), new("Mini Burst"), new("Origin")];
+    private readonly Slot[] _picks = [.. OwnVideoSetup.Named.Select(s => new Slot(s.Id, s.Name)), new Slot(OwnVideoSetup.RingId, OwnVideoSetup.RingName)];
     private readonly StackPanel _slotRow = new() { Orientation = Orientation.Horizontal };
     private readonly ProgressBar _progress = new() { Height = 6, Maximum = 1, Margin = new Thickness(0, 14, 0, 0), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0) };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
     private readonly Button _browse = AppDialog.Button("Pick a Video", null);
     private FightVideoJob? _job;
-    private VideoSlots? _seen;
+    private FightVideoLayout? _layout;
+    private OwnVideoSetup? _ownSetup, _slotSetup;
+    private TimeSpan? _lookedAt; // where setting up was left, to go on there
     private CancellationTokenSource? _working;
 
     /// <param name="characters">The player's characters.</param>
@@ -46,11 +53,12 @@ internal sealed class ReadVideoWindow : Window
     /// <param name="jobFor">What reads a file.</param>
     /// <param name="setupOf">What is set up for a character, by its id.</param>
     /// <param name="keep">Saves the fights found and shows them; may throw.</param>
+    /// <param name="setups">Remembers what was set up from a video; null for nowhere.</param>
     public ReadVideoWindow(
         IReadOnlyList<(string Id, string Name)> characters, string activeId, Func<string, FightVideoJob> jobFor,
-        Func<string, FightVideoSetup> setupOf, Func<IReadOnlyList<SavedFight>, Task> keep)
+        Func<string, FightVideoSetup> setupOf, Func<IReadOnlyList<SavedFight>, Task> keep, OwnVideoSetupStore? setups = null)
     {
-        (_jobFor, _setupOf, _keep) = (jobFor, setupOf, keep);
+        (_jobFor, _setupOf, _keep, _setups) = (jobFor, setupOf, keep, setups);
         Title = "Read a Video";
         Width = 950;
         SizeToContent = SizeToContent.Height;
@@ -76,10 +84,11 @@ internal sealed class ReadVideoWindow : Window
             pick.Button.Click += async (_, _) => await PickSlotAsync(pick);
             _slotRow.Children.Add(pick.View);
         }
-        foreach (var choice in new[] { _damage, _slots, _character })
+        foreach (var choice in new[] { _damage, _slots, _own, _character })
         {
             choice.Checked += (_, _) => Refresh();
         }
+        _setUp.Click += async (_, _) => await SetUpAsync();
         Start = AppDialog.Button("Read", "Primary");
         Start.Click += async (_, _) => await ReadAsync();
         Cancel = AppDialog.Button("Close", null);
@@ -101,16 +110,20 @@ internal sealed class ReadVideoWindow : Window
         };
 
         _status.SetResourceReference(StyleProperty, "Muted");
+        _ownSum.SetResourceReference(StyleProperty, "Muted");
         _progress.SetResourceReference(ForegroundProperty, "Theme.Accent");
         _progress.SetResourceReference(BackgroundProperty, "Theme.Control");
         DockPanel.SetDock(_browse, Dock.Right);
         var heading = new TextBlock { Text = "What to Look For", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2) };
         _slotRow.Margin = new Thickness(24, 2, 0, 8);
         _characters.Margin = new Thickness(24, 2, 0, 0);
+        DockPanel.SetDock(_setUp, Dock.Left);
+        var ownLine = new DockPanel { Margin = new Thickness(24, 2, 0, 8), Children = { _setUp, _ownSum } };
         foreach (var child in new UIElement[]
         {
-            heading, _damage, _slots, Note("Click each one and pick its slot from a picture of the video. Leave out what you don't have."), _slotRow,
-            _character, Note("Its watched skills, buffs and binds, with the quickslots where they are in the app now."), _characters,
+            heading, _damage, _slots, Note("Click one to go through the video and pick it where its icon is clean. RoR is found by its buff icon. Leave out what you don't have."), _slotRow,
+            _own, Note("All of the above, any other skills, buffs and the bind, set up on the video's own pictures. The game and its calibration aren't needed."), ownLine,
+            _character, Note("Its watched skills, buffs and binds, with the quickslots and icons set up for the game."), _characters,
         })
         {
             _choices.Children.Add(child);
@@ -143,6 +156,17 @@ internal sealed class ReadVideoWindow : Window
 
     internal RadioButton CharacterChoice => _character;
 
+    internal RadioButton OwnChoice => _own;
+
+    internal string OwnSummary => _ownSum.Text;
+
+    /// <summary>Lets the player set up what to look for on the video's pictures; null if that was cancelled.</summary>
+    internal Func<VideoSetupWindow, OwnVideoSetup?> SetUp { get; set; } = window =>
+    {
+        window.ShowDialog();
+        return window.IsDone ? window.Setup : null;
+    };
+
     internal IReadOnlyList<Button> SlotButtons => [.. _picks.Select(p => p.Button)];
 
     /// <summary>Asks for a video file; null for none.</summary>
@@ -152,14 +176,6 @@ internal sealed class ReadVideoWindow : Window
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     };
 
-    /// <summary>Lets the player pick one slot; null for none.</summary>
-    internal Func<SlotPickRequest, VideoSlots, PickedSlot?> PickSlot { get; set; } = (request, slots) =>
-    {
-        var picker = new SlotPickerWindow(request, slots.Columns, slots.Pictures);
-        picker.ShowDialog();
-        return picker.Picked.Count > 0 ? picker.Picked[0] : null;
-    };
-
     /// <summary>
     /// Takes a file; what was picked in another one no longer holds. It can be read at once, and whole; a section can be
     /// chosen when the task is done, which is once the video's length is known.
@@ -167,7 +183,7 @@ internal sealed class ReadVideoWindow : Window
     internal async Task UseAsync(string path)
     {
         var job = _job = _jobFor(path);
-        _seen = null;
+        (_layout, _ownSetup, _slotSetup, _lookedAt) = (null, null, null, null);
         foreach (var pick in _picks)
         {
             pick.Set(null);
@@ -202,30 +218,70 @@ internal sealed class ReadVideoWindow : Window
         }
     }
 
+    // These slots are picked where everything else is, so that a moment can be found at which their icons are clean.
     internal async Task PickSlotAsync(Slot pick)
     {
         _slots.IsChecked = true;
-        if (_job is not { } job || _working is not null)
+        if (await OpenSetUpAsync(_slotSetup, remembered: false, pick.Id) is not { } made)
         {
             return;
         }
-        if (_seen is null && !await WorkAsync("Looking for the quickslots...", async cancel => _seen = await job.SlotsAsync(_section.Section, cancel)))
+        _slotSetup = made;
+        foreach (var each in _picks)
         {
-            return;
-        }
-        if (_seen is not { } slots)
-        {
-            _status.Text = "The quickslots weren't found in this video. They have to be in sight for most of the section that is read, at the game's own size.";
-            return;
-        }
-        var taken = _picks.Where(p => p != pick).Select(p => p.Picked?.Slot).OfType<QuickslotSlot>().ToHashSet();
-        var request = new SlotPickRequest(
-            $"{pick.Name}: Pick Its Slot", $"Click the {pick.Name.ToLowerInvariant()}'s slot.", taken, pick.Picked?.Slot, Multiple: false, Room: 1, TakenNote: "already picked");
-        if (PickSlot(request, slots) is { } picked)
-        {
-            pick.Set(picked);
+            each.Set(made.Skills.FirstOrDefault(s => s.Id == each.Id)?.Picture ?? made.Buffs.FirstOrDefault(b => b.Id == each.Id)?.Picture);
         }
         Refresh();
+    }
+
+    internal async Task SetUpAsync()
+    {
+        _own.IsChecked = true;
+        if (await OpenSetUpAsync(_ownSetup, remembered: true, pick: null) is { } made)
+        {
+            _ownSetup = made;
+            _setups?.Save(made);
+            Refresh();
+        }
+    }
+
+    /// <param name="start">What was set up before in this video; null for nothing.</param>
+    /// <param name="remembered">Whether to begin with what was set up for the last video of this size.</param>
+    /// <param name="pick">The id of the skill to pick first, for the main skills alone; null for everything.</param>
+    private async Task<OwnVideoSetup?> OpenSetUpAsync(OwnVideoSetup? start, bool remembered, string? pick)
+    {
+        if (_job is not { } job || _working is not null)
+        {
+            return null;
+        }
+        var section = _section.Section;
+        var length = _section.Length ?? TimeSpan.Zero;
+        var at = _lookedAt ?? section.At(0.5, length);
+        VideoPictures? pictures = null;
+        if (!await WorkAsync("Looking for the quickslots...", async cancel =>
+        {
+            var layout = start is null ? _layout ??= await job.LayoutAsync(section, cancel) : new FightVideoLayout(start.UiScale, start.Bar);
+            pictures = job.Pictures(section, layout.UiScale);
+            if (start is null)
+            {
+                start = new OwnVideoSetup { UiScale = layout.UiScale, Bar = layout.Bar, Found = layout.Bar };
+                // What was set up for the last video of this size, to be looked over for this one.
+                if (remembered && _setups is not null && await pictures.FrameAsync(at, cancel) is { } picture && _setups.Load(picture.Image.Size) is { } last)
+                {
+                    start = last.For(layout);
+                }
+            }
+        }))
+        {
+            pictures?.Dispose();
+            return null;
+        }
+        using var closing = pictures;
+        _status.Text = "";
+        var window = new VideoSetupWindow(start!, length, at, pictures!, job.IconsFor, pick) { Owner = IsVisible ? this : null };
+        var made = SetUp(window);
+        _lookedAt = window.At;
+        return made;
     }
 
     internal async Task ReadAsync()
@@ -246,7 +302,8 @@ internal sealed class ReadVideoWindow : Window
                     _status.Text = TimeLeft(share, Stopwatch.GetElapsedTime(began));
                 }
             });
-            result = await job.ReadAsync(_section.Section, Setup(), _seen?.Layout, progress, cancel);
+            result = await job.ReadAsync(
+                _section.Section, Setup(), (_own.IsChecked == true ? _ownSetup : _slots.IsChecked == true ? _slotSetup : null) is { } by ? new FightVideoLayout(by.UiScale, by.Bar) : _layout, progress, cancel);
             if (result.Fights.Count > 0)
             {
                 await _keep(result.Fights);
@@ -264,8 +321,10 @@ internal sealed class ReadVideoWindow : Window
             { Fights.Count: 0 } => $"No fight long enough to save was found{(_section.Section == VideoSection.Whole ? "" : " in this section")}.",
             { SawDamage: false } => $"{Count(result)} saved, but without damage: the Battle Analysis panel couldn't be read. It has to be open, and the video in good quality.",
             _ => $"{Count(result)} saved.",
-        } + Cut(result);
+        } + Cut(result) + (result is { NoIcons: true, Fights.Count: > 0 } ? NoIcons : "");
     }
+
+    internal const string NoIcons = " Its buffs weren't looked for, as their icons aren't calibrated at this size; they can be set up from the video instead.";
 
     /// <summary>What to say about fights the section cuts; empty if it cuts none.</summary>
     internal static string Cut(FightVideoResult result)
@@ -297,7 +356,8 @@ internal sealed class ReadVideoWindow : Window
     }
 
     private FightVideoSetup Setup() =>
-        _slots.IsChecked == true ? FightVideoSetup.Slots(_picks[0].Picked?.Slot, _picks[1].Picked?.Slot, _picks[2].Picked?.Slot)
+        _slots.IsChecked == true && _slotSetup is { } main ? main.ToReading()
+        : _own.IsChecked == true && _ownSetup is { } own ? own.ToReading()
         : _character.IsChecked == true && (_characters.SelectedItem as ComboBoxItem)?.Tag is string id ? _setupOf(id)
         : FightVideoSetup.DamageOnly;
 
@@ -345,12 +405,15 @@ internal sealed class ReadVideoWindow : Window
         {
             pick.Button.IsEnabled = _job is not null;
         }
-        Start.IsEnabled = idle && _job is not null && (_slots.IsChecked != true || _picks.Any(p => p.Picked is not null));
+        _setUp.IsEnabled = _job is not null;
+        _ownSum.Text = _ownSetup?.Describe() is { Length: > 0 } sum ? $"Looks for {sum}." : "Nothing set up yet.";
+        Start.IsEnabled = idle && _job is not null && (_slots.IsChecked != true || _picks.Any(p => p.Picked is not null))
+            && (_own.IsChecked != true || _ownSetup?.Describe().Length > 0);
         Cancel.Content = idle ? "Close" : "Cancel";
     }
 
     private static RadioButton Choice(string text, bool isOn = false) =>
-        new() { Content = text, IsChecked = isOn, GroupName = "what", Margin = new Thickness(0, 6, 0, 2) };
+        new() { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = isOn, GroupName = "what", Margin = new Thickness(0, 6, 0, 2) };
 
     private static TextBlock Note(string text)
     {
@@ -359,17 +422,20 @@ internal sealed class ReadVideoWindow : Window
         return note;
     }
 
-    /// <summary>One of the three skills: its name over the picture of its slot.</summary>
+    /// <summary>One of the main skills: its name over the picture of its slot.</summary>
     internal sealed class Slot
     {
-        public Slot(string name)
+        public Slot(string id, string name)
         {
-            Name = name;
-            Button = new Button { Width = 46, Height = 46, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = $"Pick the {name.ToLowerInvariant()}'s slot" };
+            (Id, Name) = (id, name);
+            Button = new Button { Width = 46, Height = 46, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Center, ToolTip = id == OwnVideoSetup.RingId ? $"Box the buff icon of \"{name}\"" : $"Pick the slot of \"{name}\"" };
             AutomationProperties.SetName(Button, name);
-            View = new StackPanel { Margin = new Thickness(0, 0, 18, 0), Children = { new TextBlock { Text = name, Margin = new Thickness(0, 0, 0, 4) }, Button } };
+            var label = id switch { OwnVideoSetup.RingId => "RoR", DamageGraphModule.MiniBurstSkillId => "Mini", _ => name };
+            View = new StackPanel { Width = 56, Children = { new TextBlock { Text = label, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4) }, Button } };
             Set(null);
         }
+
+        public string Id { get; }
 
         public string Name { get; }
 
@@ -377,12 +443,12 @@ internal sealed class ReadVideoWindow : Window
 
         public StackPanel View { get; }
 
-        public PickedSlot? Picked { get; private set; }
+        public TemplateImage? Picked { get; private set; }
 
-        public void Set(PickedSlot? picked)
+        public void Set(TemplateImage? picked)
         {
             Picked = picked;
-            Button.Content = picked?.Picture is { } picture ? new Image { Source = SlotPictures.ToSource(picture), Width = 40, Height = 40 } : picked is null ? "+" : "Set";
+            Button.Content = picked is null ? "+" : new Image { Source = BitmapConversion.ToBitmapSource(picked), Width = 40, Height = 40 };
         }
     }
 }

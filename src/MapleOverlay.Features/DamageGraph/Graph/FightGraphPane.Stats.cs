@@ -65,7 +65,7 @@ internal sealed partial class FightGraphPane
         };
         panel.ChoicesChanged += choices =>
         {
-            _options.Stats[RowsOf] = choices;
+            _options.Stats[RowsOf] = ToKeep(choices);
             _save(_options);
             Redraw(); // the graph names the bursts with Origin
         };
@@ -298,7 +298,37 @@ internal sealed partial class FightGraphPane
         }
     }
 
-    private StatChoices ChoicesOf(SavedFight fight) => _options.Stats.GetValueOrDefault(RowsOf) ?? GuessChoices(fight);
+    private StatChoices ChoicesOf(SavedFight fight) => _options.Stats.GetValueOrDefault(RowsOf) is { } chosen ? InFight(chosen, fight) : GuessChoices(fight);
+
+    private (StatChoices Chosen, FightGraph Of, StatChoices Used)? _used;
+
+    // A fight read from a video can have the same skills under other ids than those chosen for play: then the ones called so.
+    private StatChoices InFight(StatChoices chosen, SavedFight fight)
+    {
+        if (_used is { } known && known.Chosen == chosen && known.Of == _graph)
+        {
+            return known.Used; // the same one each time, so that nothing is worked out twice
+        }
+        var guess = Guess(fight);
+        var there = _graph!.Bars.Select(b => b.Id).Concat(_graph.SkillIds).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        string? Or(string? id, string? called) => id is null || called is null || there.Contains(id) ? id : called;
+        var (origin, ror) = (Or(chosen.Origin, guess.Origin), Or(chosen.Ror, guess.Ror));
+        var used = (origin, ror) == (chosen.Origin, chosen.Ror) ? chosen
+            : new StatChoices { Origin = origin, OriginBefore = chosen.OriginBefore, Ror = ror, RorSeconds = chosen.RorSeconds };
+        _used = (chosen, _graph, used);
+        return used;
+    }
+
+    // What only stands in for the chosen one in this fight is not chosen by changing something else.
+    private StatChoices ToKeep(StatChoices changed)
+    {
+        if (_options.Stats.GetValueOrDefault(RowsOf) is { } chosen && _used is { } known && known.Chosen == chosen && known.Of == _graph)
+        {
+            changed.Origin = changed.Origin == known.Used.Origin ? chosen.Origin : changed.Origin;
+            changed.Ror = changed.Ror == known.Used.Ror ? chosen.Ror : changed.Ror;
+        }
+        return changed;
+    }
 
     // Until the player chooses: the ones that are called so. Kept as long as the fight is shown, so that nothing is worked out twice.
     private StatChoices GuessChoices(SavedFight fight)
@@ -307,6 +337,11 @@ internal sealed partial class FightGraphPane
         {
             return guessed;
         }
+        return Guess(fight);
+    }
+
+    private StatChoices Guess(SavedFight fight)
+    {
         var buffs = _graph!.Bars.Select(b => b.Id).OfType<string>();
         return new StatChoices
         {

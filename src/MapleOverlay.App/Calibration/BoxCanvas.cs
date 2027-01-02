@@ -16,6 +16,7 @@ internal sealed class BoxCanvas : FrameworkElement
 {
     private static Pen CurrentPen => Frozen(new Pen(Theme.AccentColor.Brush, 2));
     private static readonly Pen OtherPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x4D, 0xA6, 0xFF)), 1));
+    private static readonly Brush Shade = Frozen(new SolidColorBrush(Color.FromArgb(0x8C, 0, 0, 0)));
     private static Brush CurrentFill =>
         Frozen(new SolidColorBrush(Theme.AccentColor.Color) { Opacity = 0x30 / 255.0 });
 
@@ -23,6 +24,8 @@ internal sealed class BoxCanvas : FrameworkElement
     private double _zoom = 1;
     private PixelRect? _current;
     private IReadOnlyList<PixelRect> _others = [];
+    private IReadOnlyList<PixelRect> _targets = [];
+    private PixelRect? _pointed;
     private Point? _dragStart;
     private PixelRect? _dragBox;
 
@@ -85,6 +88,19 @@ internal sealed class BoxCanvas : FrameworkElement
         }
     }
 
+    /// <summary>Boxes to click one of: drawn in the accent colour, with the rest of the picture darkened. The one under the mouse is filled.</summary>
+    public IReadOnlyList<PixelRect> Targets
+    {
+        get => _targets;
+        set
+        {
+            _targets = value ?? [];
+            _pointed = null;
+            Cursor = _targets.Count > 0 ? Cursors.Hand : null;
+            InvalidateVisual();
+        }
+    }
+
     public IReadOnlyList<PixelRect> OtherBoxes
     {
         get => _others;
@@ -109,6 +125,19 @@ internal sealed class BoxCanvas : FrameworkElement
         var bounds = new Rect(0, 0, _image.PixelWidth * _zoom, _image.PixelHeight * _zoom);
         RenderOptions.SetBitmapScalingMode(this, _zoom > 1 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
         dc.DrawImage(_image, bounds);
+        if (_targets.Count > 0)
+        {
+            var open = new GeometryGroup { FillRule = FillRule.Nonzero };
+            foreach (var target in _targets)
+            {
+                open.Children.Add(new RectangleGeometry(View(target)));
+            }
+            dc.DrawGeometry(Shade, null, new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(bounds), open));
+            foreach (var target in _targets)
+            {
+                dc.DrawRectangle(target == _pointed ? CurrentFill : null, CurrentPen, View(target));
+            }
+        }
         foreach (var other in _others)
         {
             var (x, y, w, h) = mapper.ToView(other);
@@ -118,6 +147,12 @@ internal sealed class BoxCanvas : FrameworkElement
         {
             var (x, y, w, h) = mapper.ToView(shownBox);
             dc.DrawRectangle(CurrentFill, CurrentPen, new Rect(x, y, w, h));
+        }
+
+        Rect View(PixelRect box)
+        {
+            var (x, y, w, h) = mapper.ToView(box);
+            return new Rect(x, y, w, h);
         }
     }
 
@@ -163,7 +198,26 @@ internal sealed class BoxCanvas : FrameworkElement
                 InvalidateVisual();
             }
         }
+        if (_targets.Count > 0)
+        {
+            Point(_targets.Where(t => t.Contains(new PixelRect(pixel.X, pixel.Y, 1, 1))).Select(t => (PixelRect?)t).FirstOrDefault());
+        }
         PixelHovered?.Invoke(this, pixel);
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        Point(null);
+    }
+
+    private void Point(PixelRect? at)
+    {
+        if (_pointed != at)
+        {
+            _pointed = at;
+            InvalidateVisual();
+        }
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

@@ -700,7 +700,7 @@ public partial class App : Application
                 TimeSpan.FromSeconds(graph.ShortestSeconds)),
             id => FightVideos.CharacterVideoSetup.Of(
                 Settings!, _characters, _characters.Characters.FirstOrDefault(c => c.Id == id) ?? _characters.Active, module => _overlay!.IsEnabled(module)),
-            graph.AddFromVideoAsync);
+            graph.AddFromVideoAsync, new FightVideos.OwnVideoSetupStore(FightVideos.OwnVideoSetupStore.DefaultFolder));
         _readVideo.Closed += (_, _) => _readVideo = null;
         _readVideo.Show();
         _readVideo.Activate();

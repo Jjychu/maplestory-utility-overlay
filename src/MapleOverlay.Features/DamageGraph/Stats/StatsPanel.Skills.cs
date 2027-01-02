@@ -133,7 +133,7 @@ internal sealed partial class StatsPanel
     /// <param name="counts">Null for no bar.</param>
     private void AddBar(StatsPage page, SkillStats skill, string? uses, int[]? counts, (string Name, Brush Color)[] pieces)
     {
-        var named = Named(_looks.Name(skill.Id, page.Fight), _looks.Picture(skill.Id));
+        var named = Named(_looks.Name(skill.Id, page.Fight), _looks.Picture(skill.Id, page.Fight));
         if (uses is not null)
         {
             // Right after the name, which gives way to it.
@@ -273,7 +273,7 @@ internal sealed partial class StatsPanel
     // Beside the graph there is room for the picture alone, or for the start of the name of a skill without one.
     private FrameworkElement SkillName(StatsPage page, string id)
     {
-        var (name, picture) = (_looks.Name(id, page.Fight), _looks.Picture(id));
+        var (name, picture) = (_looks.Name(id, page.Fight), _looks.Picture(id, page.Fight));
         if (_roomy)
         {
             return Named(name, picture);

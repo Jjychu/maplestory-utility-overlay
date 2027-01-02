@@ -86,7 +86,7 @@ internal sealed partial class FightGraphPane
 
         void Offer(ComboBox box, StatsPick none, IEnumerable<string> keys, Func<string, string> called, string? chosen)
         {
-            List<StatsPick> picks = [none, .. keys.Select(k => new StatsPick(k, called(NameOf(k)), IconIn(k) is { } id ? _looks.Picture(id) : null))];
+            List<StatsPick> picks = [none, .. keys.Select(k => new StatsPick(k, called(NameOf(k)), IconIn(k) is { } id ? _looks.Picture(id, _graph!.Fight) : null))];
             if (box.ItemsSource is not List<StatsPick> now || !now.SequenceEqual(picks))
             {
                 box.ItemsSource = picks;
