@@ -93,7 +93,7 @@ So the detectors don't cause the spike, and icon glows cost little once they are
 - **Each part fades on its own.** One group over the whole screen took Rain from 2.4% to 9.4% of the graphics card. Where parts overlap at part strength the glow is a little different from WPF's (by eye not to be seen; Aurora, the most overlapping, is at most 9 of 255 apart).
 - **Looks:** the same numbers, places, sizes, speeds and phases, compared on screen. **Fireworks** is 8 pictures of a whole burst instead of 128 rays: its rays are thinner in the first tenth or two of a second.
 - **The graphics device is made when the app starts** (`FlashService.WarmUp`), once the UI thread is idle: about 0.5 s in a test process, after which the first glow took 21 ms to open.
-- **Measured on a 164 Hz screen.** Windows moves the parts at the screen's own rate (WPF's are kept to 20 a second), so `dwm.exe` probably takes less on a 60 Hz one. Not measured.
+- **Measured on a 164 Hz screen.** Windows moves the parts at the screen's own rate (WPF's are kept to 20 a second), so `dwm.exe` probably takes less on a 60 Hz one. Not measured for these; for icon glows it does (see below).
 - **Display scaling:** sizes are in WPF's units, so the parts are as large as WPF's above 100% too. Not tried at another scaling.
 - **Not checked:** the nine in a fight, and the game's frame rate with them.
 
@@ -159,6 +159,16 @@ The six that draw in and then hold still (Blade cuts, Constellation, Blossom bra
 - **Opening is the gain:** five together hold the UI thread for 40-72 ms instead of 123-191.
 - **The CPU gain is small:** the app saves about 13 points, and `dwm.exe` takes most of it back: 3 to 5 points less in all in most runs (14 in the one with Sandstorm above, 5 in the run before it), and `dwm.exe` swings by more than 5 by itself.
 - **What `dwm.exe` takes doesn't follow the number of parts:** five Shine sweeps (one moving part each) cost it no less than five Confetti bursts (18 each). It seems to be the price of anything that moves at the screen's rate, so icon glows beside a composition screen glow add little.
+- **At 60 Hz the saving is about three times as large** (the same benchmark with the main screen at 60 Hz instead of 164; a second screen stayed at 165 Hz). One run of 4 rounds at each rate:
+
+  | Five icon glows up, app + `dwm.exe` | 164 Hz | 60 Hz |
+  |---|---|---|
+  | Nothing | 2.1 + 41.2 | 1.9 + 36.2 |
+  | WPF | 15.6 + 43.0 | 15.9 + 39.1 |
+  | Composition | 2.3 + 51.7 | 2.1 + 39.3 |
+  | Saved | 4.6 | 13.6 |
+
+  At 60 Hz `dwm.exe` takes as much with either, so the app's whole saving is kept; beside Sandstorm it is 12 points. So the refresh rate is most of why so little is saved at 164 Hz. Direct2D at a low frame rate might win back up to about 9 points there (not built or measured), for a rewrite and choppier movement: not worth it for icon glows.
 - **A stand-in measured before they were built** (two halos, a rim and 12 sparks) promised more (`dwm.exe` 3 to 7 points). It also showed that one window for all five opens only about 15 ms sooner than a window each, so each keeps its own.
 - **The settings preview shows the same look:** Blade flurry, Clashing steel, Vortex, Collapsing star and Spell circle are each one list of pictures and movements (`Sketches.IconLayers`), which Windows plays in game and WPF draws for the preview and the fallback, at 20 pictures a second. The other ten keep their WPF look, which the new one follows closely.
 - **What looks a little different from before:** Clashing steel's sparks fly in three bundles and repeat after nine strikes. Vortex's streaks keep one bend. Spell circle is drawn in ten pieces that light up in turn instead of by a moving tip. Collapsing star's specks come in threes. Radiate's tint clears through four pictures. Patterns that repeat are already running when the glow opens.
