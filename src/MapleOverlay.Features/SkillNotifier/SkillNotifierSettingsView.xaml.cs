@@ -160,7 +160,7 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
     // A skill's slot, icon or switch may have changed: the grid shows them.
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_editingSeveral || _group is { Writing: true })
+        if (_editingSeveral || _group is { Writing: true } or { ScreenGlow.Writing: true })
         {
             return; // once, when all of them have it
         }
@@ -367,6 +367,8 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         {
             return;
         }
+        // From some skills to others the page stays as tall: trying its tabs again at each click is most of what a click costs.
+        var tall = _group is not null && _picked.Count > 1 ? (DetailHost.Content as FrameworkElement)?.MinHeight ?? 0 : 0;
         ShowGroup(_picked.Count > 1 ? new SkillGroup(Edited) : null);
         if (_selected is null)
         {
@@ -432,6 +434,13 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
             }
         }
         ShowLeads(detail);
+        if (tall > 0)
+        {
+            detail.MinHeight = tall;
+            OnlyGrow(detail);
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, LetGoOfHeight);
+            return;
+        }
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => KeepAlertBoxHeight(detail));
     }
 
@@ -487,6 +496,11 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
         page.MinHeight = tallest;
         page.InvalidateMeasure();
         LetGoOfHeight();
+        OnlyGrow(page);
+    }
+
+    private static void OnlyGrow(FrameworkElement page)
+    {
         // The measured tallest can't cover what changes with the settings (an extra row for "Until used", a collapsed
         // burst source), so the page also never gets shorter than it has been: it only grows, and only once per height.
         if (page.Tag is not "grow-only")
@@ -526,6 +540,10 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
                 // Collapsed: the box fits the open tab; the page keeps its height (KeepAlertBoxHeight), so nothing below moves.
                 panel.Visibility = name == _tab ? Visibility.Visible : Visibility.Collapsed;
             }
+        }
+        if (_group is not null && LogicalTreeHelper.FindLogicalNode(detail, "TestButton") is UIElement test)
+        {
+            test.Visibility = _tab == "Border" ? Visibility.Visible : Visibility.Collapsed; // one screen: the rest would be many at once
         }
         // What "Undo <tab>" goes back to: this tab as it was the first time it was opened for the skill.
         foreach (var skill in Edited)
@@ -1311,6 +1329,15 @@ public partial class SkillNotifierSettingsView : UserControl, ISectionedSettings
 
     private void OnTestClick(object sender, RoutedEventArgs e)
     {
+        if (sender is FrameworkElement { Tag: SkillGroup group })
+        {
+            PendingChanges.Apply((DependencyObject)DetailHost.Content);
+            if (group.Skills.FirstOrDefault(s => s.BorderGlow) is { } first)
+            {
+                _testPart?.Invoke(first, "Border", "Ready");
+            }
+            return;
+        }
         if (sender is FrameworkElement { Tag: WatchedSkill skill })
         {
             // Only the tab that is open, and for Burst and Mini burst only the part of it that is open.
