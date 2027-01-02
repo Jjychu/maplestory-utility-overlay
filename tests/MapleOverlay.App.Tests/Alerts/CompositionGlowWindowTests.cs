@@ -28,6 +28,9 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
         ScreenGlowPattern.Rain,
         ScreenGlowPattern.Embers,
         ScreenGlowPattern.PetalFall,
+        ScreenGlowPattern.Aurora,
+        ScreenGlowPattern.Scanline,
+        ScreenGlowPattern.CinemaBars,
         ScreenGlowPattern.CornerBlooms,
         ScreenGlowPattern.Sandstorm,
     ];
@@ -207,6 +210,14 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
             Assert.All(phases.Where(p => p is > 0.001 and < 0.999), p => Assert.Contains(steps, s => Math.Abs(s.Phase - p) < 0.001));
         }
     }
+
+    [Theory]
+    [InlineData(5, 2, 1, 0.2)]
+    [InlineData(5, 2, 0.5, 0.1)]
+    [InlineData(3.5, 4, 2, 8.0 / 7)] // more than a whole round: only what is over counts
+    [InlineData(5, 2, 0, 0.2)] // an unset speed is normal speed
+    public void An_aurora_blob_starts_as_far_into_its_sway_as_WPFs(double seconds, double ahead, double speed, double start) =>
+        Assert.Equal(start, ScreenBorder.AuroraStart(seconds, ahead, speed), 1e-9);
 
     [Fact]
     public void Blossoms_keep_to_the_picked_corners()

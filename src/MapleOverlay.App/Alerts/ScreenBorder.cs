@@ -273,30 +273,44 @@ internal static partial class ScreenBorder
             {
                 return;
             }
-            var random = new Random(3);
-            var blobWidth = width * 0.4;
-            var blobHeight = height * 0.62;
-            for (var edge = 0; edge < 2; edge++)
-            for (var i = 0; i < 6; i++)
+            foreach (var (index, left, top, blobWidth, blobHeight, seconds, ahead) in AuroraBlobs(width, height))
             {
-                var band = AuroraBand(c, i);
+                var band = AuroraBand(c, index);
                 var brush = new RadialGradientBrush(Color.FromArgb(150, band.R, band.G, band.B), Color.FromArgb(0, band.R, band.G, band.B));
                 var drift = new TranslateTransform();
                 var blob = new Ellipse { Width = blobWidth, Height = blobHeight, Fill = brush, RenderTransform = drift };
-                Canvas.SetLeft(blob, width * i / 5 - blobWidth / 2);
-                Canvas.SetTop(blob, edge == 0 ? -blobHeight / 2 : height - blobHeight / 2);
+                Canvas.SetLeft(blob, left);
+                Canvas.SetTop(blob, top);
                 canvas.Children.Add(blob);
                 var sway = new DoubleAnimation
                 {
-                    From = -width * 0.08, To = width * 0.08, Duration = TimeSpan.FromSeconds(3.5 + random.NextDouble() * 3), AutoReverse = true,
+                    From = -width * 0.08, To = width * 0.08, Duration = TimeSpan.FromSeconds(seconds), AutoReverse = true,
                     RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-                    BeginTime = TimeSpan.FromSeconds(-random.NextDouble() * 4),
+                    BeginTime = TimeSpan.FromSeconds(-ahead),
                 };
                 Timed(sway);
                 drift.BeginAnimation(TranslateTransform.XProperty, sway);
             }
         };
         return root;
+    }
+
+    /// <summary>
+    /// The blobs of Aurora, six along the top then six along the bottom: which band, where and how big, how many seconds one
+    /// sway across takes and how many seconds of it are behind it at the start.
+    /// </summary>
+    private static IEnumerable<(int Band, double Left, double Top, double Width, double Height, double Seconds, double Ahead)> AuroraBlobs(double width, double height)
+    {
+        var random = new Random(3);
+        var blobWidth = width * 0.4;
+        var blobHeight = height * 0.62;
+        for (var edge = 0; edge < 2; edge++)
+        for (var i = 0; i < 6; i++)
+        {
+            var seconds = 3.5 + random.NextDouble() * 3;
+            var ahead = random.NextDouble() * 4;
+            yield return (i, width * i / 5 - blobWidth / 2, edge == 0 ? -blobHeight / 2 : height - blobHeight / 2, blobWidth, blobHeight, seconds, ahead);
+        }
     }
 
     /// <summary>How long one scanline pass takes, including its gap off the screen.</summary>
