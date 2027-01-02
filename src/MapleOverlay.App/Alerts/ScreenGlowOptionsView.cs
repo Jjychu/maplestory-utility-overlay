@@ -58,6 +58,8 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
     private readonly FrameworkElement _sideRow;
     private readonly CheckBox[] _areas = [Area(ScreenGlowArea.WholeScreen), Area(ScreenGlowArea.Edges)];
     private readonly FrameworkElement _areaRow;
+    private readonly CheckBox[] _movements = [Movement(choppy: false), Movement(choppy: true)];
+    private readonly FrameworkElement _movementRow;
     private readonly NumberBox _lead = Slide(0, ScreenGlowLimits.MaxLeadSeconds, 0.1);
     private readonly NumberBox _stays = Slide(ScreenGlowLimits.MinMilliseconds, ScreenGlowLimits.MaxMilliseconds, 100);
     private readonly NumberBox _fadeIn = Slide(0, ScreenGlowLimits.MaxFadeInMilliseconds, 100);
@@ -267,6 +269,13 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
             areas.Children.Add(box);
         }
         _areaRow = Field("Particles", areas);
+        var movements = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var box in _movements)
+        {
+            box.Click += (_, _) => PickChoppy((bool)box.Tag);
+            movements.Children.Add(box);
+        }
+        _movementRow = Field("Movement", movements);
         _sizeRow = Field("Size", _size);
         _paceRow = Field("Speed", _pace);
         _speedRow = Field("Cycle Speed", _speed);
@@ -327,6 +336,27 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         }
     }
 
+    internal bool OffersChoppy => _movementRow.Visibility == Visibility.Visible;
+
+    /// <summary>Whether choppy is lit: null where those edited together differ.</summary>
+    internal bool? ChoppyShown => _movements.FirstOrDefault(b => b.IsChecked == true)?.Tag as bool?;
+
+    /// <summary>Makes the open layer choppy or smooth. A click on the one already lit changes nothing.</summary>
+    internal void PickChoppy(bool choppy)
+    {
+        if (Layer is { } layer)
+        {
+            Edit(layer, l =>
+            {
+                if (ScreenGlowLimits.CanBeChoppy(l.Pattern))
+                {
+                    l.Choppy = choppy;
+                }
+            });
+            Refresh(); // one of the two stays ticked
+        }
+    }
+
     internal void PickAfter(ScreenGlowAfter after) => _after.SelectedIndex = (int)after;
 
     /// <summary>The layer the open tab edits, or null when that tab has none.</summary>
@@ -345,10 +375,12 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         layer is not SharedScreenGlow shared || shared.Layers.All(has) ? has(layer) : shared.Layers.Any(has) ? null : false;
 
     // Only those that have the choice count: one without it would leave the others looking mixed.
-    private static bool? SameArea(IScreenGlowChoice layer, ScreenGlowArea area)
+    private static bool? SameArea(IScreenGlowChoice layer, ScreenGlowArea area) =>
+        SameWhere(layer, l => ScreenGlowLimits.HasArea(l.Pattern), l => ScreenGlowLimits.AreaOf(l.Pattern, l.Area) == area);
+
+    private static bool? SameWhere(IScreenGlowChoice layer, Func<IScreenGlowChoice, bool> counts, Func<IScreenGlowChoice, bool> has)
     {
-        var all = (layer is SharedScreenGlow shared ? shared.Layers : [layer])
-            .Where(l => ScreenGlowLimits.HasArea(l.Pattern)).Select(l => ScreenGlowLimits.AreaOf(l.Pattern, l.Area) == area).Distinct().ToList();
+        var all = (layer is SharedScreenGlow shared ? shared.Layers : [layer]).Where(counts).Select(has).Distinct().ToList();
         return all.Count > 1 ? null : all.Count == 1 && all[0];
     }
 
@@ -625,6 +657,10 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         {
             box.IsChecked = SameArea(layer, (ScreenGlowArea)box.Tag);
         }
+        foreach (var box in _movements)
+        {
+            box.IsChecked = SameWhere(layer, l => ScreenGlowLimits.CanBeChoppy(l.Pattern), l => l.Choppy == (bool)box.Tag);
+        }
         Show(_lead, layer.LeadSeconds, MixedValue.Is(layer, nameof(layer.LeadSeconds)));
         Show(_stays, layer.Milliseconds, MixedValue.Is(layer, nameof(layer.Milliseconds)));
         Show(_fadeIn, layer.FadeInMilliseconds, MixedValue.Is(layer, nameof(layer.FadeInMilliseconds)));
@@ -643,6 +679,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         _cornerRow.Visibility = Any(layer, l => ScreenGlowLimits.HasCorners(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _sideRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSides(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _areaRow.Visibility = Any(layer, l => ScreenGlowLimits.HasArea(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
+        _movementRow.Visibility = Any(layer, l => ScreenGlowLimits.CanBeChoppy(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _sizeRow.Visibility = Any(layer, l => ScreenGlowLimits.HasSize(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
         _barBox.Visibility = Any(layer, l => l.Pattern == ScreenGlowPattern.CinemaBars) ? Visibility.Visible : Visibility.Collapsed;
         _repeat.Visibility = Any(layer, l => ScreenGlowLimits.CanRepeat(l.Pattern)) ? Visibility.Visible : Visibility.Collapsed;
@@ -765,6 +802,15 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         };
     }
 
+    /// <summary>A chip for how the pattern moves.</summary>
+    private static CheckBox Movement(bool choppy)
+    {
+        var box = Corner(choppy ? "Choppy" : "Smooth", choppy ? "Choppy" : "Smooth");
+        box.Tag = choppy;
+        box.ToolTip = choppy ? "The moving parts hold still between 20 steps a second. It changes the look only." : "Moves as smoothly as the screen can show.";
+        return box;
+    }
+
     private static CheckBox Use(string name)
     {
         var box = new OnOffBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
@@ -785,7 +831,7 @@ internal sealed class ScreenGlowOptionsView : StackPanel, IExtraRows, IPendingCh
         foreach (var row in new[]
                  {
                      Field("Pattern", new StackPanel { Orientation = Orientation.Horizontal, Children = { _pattern, _repeat } }), _barBox,
-                     _sizeRow, _sideRow, _cornerRow, _areaRow, new SettingRow { Control = _colourHost }, _paceRow, _intensity,
+                     _sizeRow, _sideRow, _cornerRow, _areaRow, new SettingRow { Control = _colourHost }, _paceRow, _movementRow, _intensity,
                  })
         {
             _appearance.Children.Add(row);

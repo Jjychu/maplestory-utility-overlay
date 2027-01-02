@@ -89,7 +89,7 @@ internal static partial class ScreenBorder
                     animation.Duration = TimeSpan.FromSeconds(length / speed);
                     animation.DelayTime = TimeSpan.FromSeconds(wait / speed);
                     animation.IterationBehavior = repeat ? AnimationIterationBehavior.Forever : AnimationIterationBehavior.Count;
-                    flower.StartAnimation(property, animation);
+                    look.Start(flower, property, animation);
                     animation.Dispose(); // the visual has its own copy
                 }
             }

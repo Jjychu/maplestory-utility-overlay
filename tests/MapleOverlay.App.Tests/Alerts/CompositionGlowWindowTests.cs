@@ -240,6 +240,7 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
     {
         var composed = Enum.GetValues<ScreenGlowPattern>().Where(p => ScreenBorder.Composed(Color, p, false, 1, (int)ScreenCorners.All) is not null);
         Assert.Equal(Moved.Order(), composed.Order());
+        Assert.Equal(Moved.Order(), Enum.GetValues<ScreenGlowPattern>().Where(ScreenGlowLimits.CanBeChoppy).Order()); // the others have no steps to take
     }
 
     [Theory]
@@ -344,6 +345,112 @@ public class CompositionGlowWindowTests(ITestOutputHelper output)
                 output.WriteLine($"{pattern} by {name}: mean green {mean:0.00}, spread {Math.Sqrt(green.Average(v => (v - mean) * (v - mean))):0.00}");
             }
             output.WriteLine($"{pattern}, of 255: mean difference {apart.Average():0.000}, most {apart.Max()}, values more than 8 apart {apart.Count(d => d > 8) * 100.0 / apart.Count:0.000}%");
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(Looks))]
+    public void Every_part_of_a_choppy_glow_can_be_held_still(ScreenGlowPattern pattern, bool repeat) => StaThread.Run(() =>
+    {
+        foreach (var speed in new[] { 0.25, 1, 3 })
+        {
+            // Throws if Windows has no way to hold one of the animations.
+            var window = new CompositionGlowWindow(OffScreen, ScreenBorder.Composed(Color, pattern, repeat, speed, (int)ScreenCorners.All)!, choppy: true);
+            Assert.True(window.HoldsLook);
+            window.Close();
+        }
+    });
+
+    /// <summary>Closing what holds the parts still once ended the whole process, a moment after one of the next glows opened.</summary>
+    [Fact]
+    public void Choppy_glows_can_come_and_go() => StaThread.Run(() =>
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var window = new CompositionGlowWindow(OffScreen, ScreenBorder.Composed(Color, Moved[i % Moved.Length], true, 1, (int)ScreenCorners.All)!, choppy: true);
+            Wait(80);
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void A_choppy_look_opens_a_choppy_window() => StaThread.Run(() =>
+    {
+        foreach (var choppy in new[] { false, true })
+        {
+            var window = FlashService.Composed(OffScreen, Color, Look with { Choppy = choppy });
+            Assert.Equal(choppy, window?.IsChoppy);
+            window!.Close();
+        }
+    });
+
+    [Fact]
+    public void Parts_with_rounds_of_different_lengths_step_at_the_same_moments()
+    {
+        PlayTime[] parts = [new(0.33, 0, true), new(1.7, 0, true), new(7.123, 0, true), new(83.3, 0, true), new(2.31, 0, false), new(1.07, 0.415, false)];
+        foreach (var part in parts)
+        {
+            double Progress(int step) => part.Forever ? step * part.ShareOfStep % 1 : Math.Clamp((step - part.WaitSteps) * part.ShareOfStep, 0, 1);
+            for (var step = 0; step <= 60 * PlayTime.StepsPerSecond; step += 7)
+            {
+                // Exactly where the smooth glow is at that moment, also after a minute.
+                var moment = step / 20.0;
+                var smooth = part.Forever ? moment / part.Seconds % 1 : Math.Clamp((moment - part.Wait) / part.Seconds, 0, 1);
+                Assert.True(Math.Abs(smooth - Progress(step)) is < 1e-9 or > 1 - 1e-9, $"{part} at step {step}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opt-in (MAPLEOVERLAY_LIVE_STEPS=1): shows each choppy glow over a dark window in the corner of the primary screen for about a second and
+    /// watches the screen: the picture may only change 20 times a second, all parts together.
+    /// </summary>
+    [Fact]
+    public void Choppy_glows_step_together_on_the_screen()
+    {
+        if (Environment.GetEnvironmentVariable("MAPLEOVERLAY_LIVE_STEPS") != "1")
+        {
+            return;
+        }
+        StaThread.Run(() =>
+        {
+            var place = new PixelRect(0, 0, 640, 360);
+            var behind = new AlertWindow { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(20, 30, 50)) };
+            behind.PlaceInPixels(place);
+            behind.Show();
+            behind.PlaceInPixels(place);
+            var wrong = new List<string>();
+            foreach (var (pattern, choppy, speed) in Moved.Select((p, i) => (p, true, new[] { 1, 0.7, 1.3 }[i % 3])).Append((ScreenGlowPattern.Rain, false, 1)))
+            {
+                var window = new CompositionGlowWindow(place, ScreenBorder.Composed(Color, pattern, true, speed, (int)ScreenCorners.All)!, choppy);
+                window.Fade(new DoubleAnimation(0.8, 0.8, TimeSpan.FromMilliseconds(1)));
+                Wait(pattern == ScreenGlowPattern.CinemaBars ? 50 : 300); // the bars only move at first
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var changes = new List<double>();
+                var (last, shots) = (Array.Empty<byte>(), 0);
+                while (clock.ElapsedMilliseconds < 1000)
+                {
+                    var pixels = new byte[place.Width * place.Height * 4];
+                    Shot(place).CopyPixels(pixels, place.Width * 4, 0);
+                    shots++;
+                    if (last.Length > 0 && !pixels.AsSpan().SequenceEqual(last))
+                    {
+                        changes.Add(clock.Elapsed.TotalMilliseconds);
+                    }
+                    last = pixels;
+                }
+                window.Close();
+                var gaps = changes.Zip(changes.Skip(1), (a, b) => b - a).ToList();
+                var line = $"{pattern}{(choppy ? "" : ", smooth")} at {speed}: {shots} looks, {changes.Count} changes, {(gaps.Count > 0 ? gaps.Min() : 0):0} to {(gaps.Count > 0 ? gaps.Max() : 0):0} ms apart";
+                output.WriteLine(line);
+                // Counted, not timed: a look at the screen can come late. A part with steps of its own would make more changes.
+                if (choppy ? changes.Count is < 5 or > 21 : changes.Count < 40)
+                {
+                    wrong.Add(line);
+                }
+            }
+            behind.Close();
+            Assert.Empty(wrong);
         });
     }
 

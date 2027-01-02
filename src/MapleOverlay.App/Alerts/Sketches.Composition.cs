@@ -76,7 +76,7 @@ internal static partial class Sketches
                     slide.InsertKeyFrame(0, (float)(-HazeLoop * k));
                     slide.InsertKeyFrame(1, 0, linear);
                     Forever(slide, HazeLoop / pace);
-                    picture.StartAnimation("Offset.X", slide);
+                    look.Start(picture, "Offset.X", slide);
                 }
                 var masked = look.Hold(compositor.CreateMaskBrush());
                 (masked.Source, masked.Mask) = (picture, clear); // the haze moves, where it is fainter doesn't
@@ -91,7 +91,7 @@ internal static partial class Sketches
                         gust.InsertKeyFrame((float)i / steps, (float)(0.8 + 0.2 * Math.Sin(Tau * i / steps)), linear);
                     }
                     Forever(gust, Tau / 1.3);
-                    sheet.StartAnimation("Opacity", gust);
+                    look.Start(sheet, "Opacity", gust);
                 }
                 haze.Children.InsertAtTop(sheet);
             }
@@ -116,11 +116,11 @@ internal static partial class Sketches
                     fade?.InsertKeyFrame((float)at, (float)Clear(px - ClumpWidth / 2, py - ClumpHeight / 2, h, 0.42), easing);
                 }
                 Forever(fly, ClumpTrack / clump.Speed);
-                flock.StartAnimation("Offset", fly);
+                look.Start(flock, "Offset", fly);
                 if (fade is not null)
                 {
                     Forever(fade, ClumpTrack / clump.Speed);
-                    flock.StartAnimation("Opacity", fade);
+                    look.Start(flock, "Opacity", fade);
                 }
                 sand.Children.InsertAtTop(flock);
             }

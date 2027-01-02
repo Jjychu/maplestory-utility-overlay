@@ -38,6 +38,22 @@ public class PlainGlowTests
     }
 
     [Fact]
+    public void Choppy_is_off_by_default_saved_and_part_of_the_look_only_where_the_pattern_can_be()
+    {
+        var old = JsonSerializer.Deserialize<ScreenGlowOptions>("""{"Pattern":"Rain"}""")!;
+        Assert.False(ScreenGlowLimits.LookOf(old).Choppy);
+
+        var picked = new ScreenGlowOptions { Pattern = ScreenGlowPattern.Rain, Choppy = true };
+        var loaded = JsonSerializer.Deserialize<ScreenGlowOptions>(JsonSerializer.Serialize(picked))!;
+        Assert.True(loaded.SameAs(picked));
+        Assert.False(old.SameAs(picked));
+        Assert.NotEqual(old.Signature(), picked.Signature());
+        Assert.True(ScreenGlowLimits.LookOf(loaded).Choppy);
+        loaded.Pattern = ScreenGlowPattern.Edges;
+        Assert.False(ScreenGlowLimits.LookOf(loaded).Choppy);
+    }
+
+    [Fact]
     public void A_look_carries_the_size_only_where_the_pattern_has_one()
     {
         var glow = new ScreenGlowOptions { Pattern = ScreenGlowPattern.SolidFrame, SizePercent = 150, Sides = (int)ScreenSides.Top };

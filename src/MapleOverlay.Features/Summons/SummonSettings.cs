@@ -110,6 +110,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
     private int _borderSizePercent = ScreenGlowLimits.DefaultSizePercent;
     private int _borderSides = (int)ScreenSides.All;
     private ScreenGlowArea _borderArea;
+    private bool _borderChoppy;
     private BorderGlowChoice? _borderGlowChoice;
     private bool _tickSound;
     private string? _tickSoundPath;
@@ -433,6 +434,13 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         set => Set(ref _borderArea, Enum.IsDefined(value) ? value : ScreenGlowArea.Own);
     }
 
+    /// <summary>Whether a pattern that Windows moves holds still between 20 steps a second.</summary>
+    public bool BorderChoppy
+    {
+        get => _borderChoppy;
+        set => Set(ref _borderChoppy, value);
+    }
+
     /// <summary>The most the screen glow lasts at each warning.</summary>
     public int BorderMilliseconds
     {
@@ -509,6 +517,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
                     nameof(BorderSizePercent) => nameof(SizePercent),
                     nameof(BorderSides) => nameof(Sides),
                     nameof(BorderArea) => nameof(Area),
+                    nameof(BorderChoppy) => nameof(Choppy),
                     nameof(BorderFadeInMilliseconds) => nameof(FadeInMilliseconds),
                     nameof(BorderPatternSpeed) => nameof(PatternSpeed),
                     _ => null,
@@ -546,6 +555,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         public int SizePercent { get => _summon.BorderSizePercent; set => _summon.BorderSizePercent = value; }
         public int Sides { get => _summon.BorderSides; set => _summon.BorderSides = value; }
         public ScreenGlowArea Area { get => _summon.BorderArea; set => _summon.BorderArea = value; }
+        public bool Choppy { get => _summon.BorderChoppy; set => _summon.BorderChoppy = value; }
 
         public ScreenGlowOptions? Second => _summon.BorderSecond;
 
@@ -932,6 +942,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         BorderSizePercent = from.BorderSizePercent;
         BorderSides = from.BorderSides;
         BorderArea = from.BorderArea;
+        BorderChoppy = from.BorderChoppy;
         BorderSecond.CopyFrom(from.BorderSecond);
         BorderFadeInMilliseconds = from.BorderFadeInMilliseconds;
         BorderPatternSpeed = from.BorderPatternSpeed;
@@ -980,6 +991,7 @@ public sealed class Summon : ISoundChoice, IGlowColorChoice, IIconSource, System
         BorderSizePercent = BorderSizePercent,
         BorderSides = BorderSides,
         BorderArea = BorderArea,
+        BorderChoppy = BorderChoppy,
         BorderSecond = BorderSecond.Clone(),
         BorderFadeInMilliseconds = BorderFadeInMilliseconds,
         BorderPatternSpeed = BorderPatternSpeed,

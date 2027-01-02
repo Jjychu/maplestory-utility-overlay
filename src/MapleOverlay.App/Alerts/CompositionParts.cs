@@ -244,7 +244,7 @@ internal sealed class CompositionParts
         animation.Duration = TimeSpan.FromSeconds(seconds / _speed);
         animation.DelayTime = TimeSpan.FromSeconds(wait / _speed);
         animation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
-        part.StartAnimation(property, animation); // the part has its own copy
+        _look.Start(part, property, animation);
     }
 
     /// <summary>
@@ -376,7 +376,7 @@ internal sealed class CompositionParts
         if (once)
         {
             animation.Duration = TimeSpan.FromSeconds(cycle / _speed);
-            part.StartAnimation(property, animation);
+            _look.Start(part, property, animation);
         }
         else
         {
@@ -444,7 +444,7 @@ internal sealed class CompositionParts
     {
         animation.Duration = TimeSpan.FromSeconds(seconds / _speed);
         animation.IterationBehavior = AnimationIterationBehavior.Forever;
-        part.StartAnimation(property, animation);
+        _look.Start(part, property, animation);
     }
 
     private PartPicture Upload(System.Windows.Media.Visual visual, double width, double height, double detail = 1)

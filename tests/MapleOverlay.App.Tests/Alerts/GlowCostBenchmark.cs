@@ -133,14 +133,24 @@ public class GlowCostBenchmark(ITestOutputHelper output)
                 Composable(flash, composed, p, p.ToString(), "up", repeat: false) with { Settle = 300, Length = 3200 })),
     ]);
 
+    /// <summary>A few glows that Windows moves, as smooth as they go and choppy.</summary>
+    [Fact]
+    public void Choppy() => Run((flash, _) =>
+    [
+        new("nothing", () => () => { }) { Length = 2000 },
+        .. new[] { ScreenGlowPattern.Rain, ScreenGlowPattern.Bloom, ScreenGlowPattern.PetalGust, ScreenGlowPattern.Sandstorm }
+            .SelectMany(p => new[] { false, true }.Select(choppy =>
+                Composable(flash, true, p, p.ToString(), choppy ? "choppy" : "smooth", repeat: false, choppy: choppy) with { Settle = 300, Length = 2500 })),
+    ]);
+
     private static Scene Sand(FlashService flash, bool composed, string part) => Composable(flash, composed, ScreenGlowPattern.Sandstorm, "Sandstorm", part, repeat: false);
 
     private static Scene Blooms(FlashService flash, bool composed, string part, bool repeat) => Composable(flash, composed, ScreenGlowPattern.CornerBlooms, "Corner blooms", part, repeat);
 
-    private static Scene Composable(FlashService flash, bool composed, ScreenGlowPattern pattern, string name, string part, bool repeat, ScreenGlowPattern? under = null) => new($"{name} by {(composed ? "Windows" : "WPF")}, {part}", () =>
+    private static Scene Composable(FlashService flash, bool composed, ScreenGlowPattern pattern, string name, string part, bool repeat, ScreenGlowPattern? under = null, bool choppy = false) => new($"{name} by {(composed ? "Windows" : "WPF")}, {part}", () =>
     {
         FlashService.UseComposition = composed;
-        flash.FlashBorder(Gold, 0.8, Long, new ScreenGlowLook(pattern, FadeMilliseconds: 0, Repeat: repeat,
+        flash.FlashBorder(Gold, 0.8, Long, new ScreenGlowLook(pattern, FadeMilliseconds: 0, Repeat: repeat, Choppy: choppy,
             Second: under is { } other ? new ScreenGlowSecond(Gold, 0.8, Long, new ScreenGlowLook(other, FadeMilliseconds: 0, Repeat: repeat)) : null));
         return () =>
         {

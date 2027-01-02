@@ -97,6 +97,7 @@ public class SharedScreenGlow : IScreenGlowChoice, IMixedValues
         [nameof(SizePercent)] = l => l.SizePercent,
         [nameof(Sides)] = l => l.Sides,
         [nameof(Area)] = l => l.Area,
+        [nameof(Choppy)] = l => l.Choppy,
         [nameof(LeadSeconds)] = l => l.LeadSeconds,
     };
 
@@ -147,6 +148,8 @@ public class SharedScreenGlow : IScreenGlowChoice, IMixedValues
     public int Sides { get => First.Sides; set => Edit(l => l.Sides = value); }
 
     public ScreenGlowArea Area { get => First.Area; set => Edit(l => l.Area = value); }
+
+    public bool Choppy { get => First.Choppy; set => Edit(l => l.Choppy = value); }
 
     public double LeadSeconds { get => First.LeadSeconds; set => Edit(l => l.LeadSeconds = value); }
 
