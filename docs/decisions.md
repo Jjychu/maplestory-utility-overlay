@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Built (2027-01-02; unit-tested and drawn in tests, not tried in game):** in edit layout, dragging a corner locks onto the size of the other items (2027-01-02 row). **To try:** resize an icon near another's size and a banner near another's, drag on past it, hold Alt, and resize several selected.
+- **Built (2027-01-02; unit-tested and drawn in tests, tried over the game by the maintainer):** in edit layout, dragging a corner locks onto the size of the other items (2027-01-02 row).
 - **Built (2027-01-02; unit-tested with the game's own digits moved to the left of other icons, and read right, 15, on a picture of a real quickslot skill at 64 px icons; works in game on a quickslot skill, also at 1440p "Default", by the maintainer):** the Charge Tracker and "Has Charges" read a count in the bottom-left corner of an icon too, without a setting (2027-01-02 row). **Not tried:** a buff with its count there. **Not reported on:** the count going down to 0.
 - **Built (2027-01-02; unit-tested and measured, tried by the maintainer):** selecting several skills or summons no longer lags (Cancel, a layer's box), a switched-off screen effect layer keeps its settings, and "Test" on the Screen Effect tab of a selection (2027-01-02 rows).
 - **Built (2027-01-02; unit-tested and checked as rendered pictures, not tried in the app):** the Charge Tracker's "Only in Boss Fights" switch is on the line of the editor's tabs, at the right (2027-01-02 row).
