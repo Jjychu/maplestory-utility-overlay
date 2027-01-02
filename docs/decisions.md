@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Built (2027-01-02; unit-tested with the game's own digits moved to the left of other icons, and read right, 15, on a picture of a real quickslot skill at 64 px icons; not tried in game):** the Charge Tracker and "Has Charges" read a count in the bottom-left corner of an icon too, without a setting (2027-01-02 row). **To try in game:** the count going down to 0, a buff with its count there, other UI sizes.
+- **Built (2027-01-02; unit-tested with the game's own digits moved to the left of other icons, and read right, 15, on a picture of a real quickslot skill at 64 px icons; works in game on a quickslot skill, also at 1440p "Default", by the maintainer):** the Charge Tracker and "Has Charges" read a count in the bottom-left corner of an icon too, without a setting (2027-01-02 row). **Not tried:** a buff with its count there. **Not reported on:** the count going down to 0.
 - **Built (2027-01-02; unit-tested and checked as rendered pictures, not tried in the app):** saved fights grouped by day, character, boss, or boss under each character (2027-01-02 row). **To try:** Day, Character, Boss and both, choosing a character and a boss at the left with real fights, and naming a boss while grouped by boss.
 - **Built (2027-01-02; unit-tested, drawn by both versions on screen, not tried in game):** an icon glow can play once and then hold the glow round the edge ("Animation: Loop / Play Once"; 2027-01-02 row).
 - **Built (2027-01-02; unit-tested, look approved by the maintainer):** Smooth or Choppy for each layer of a screen effect that Windows moves ("Movement"; 2027-01-02 row).
