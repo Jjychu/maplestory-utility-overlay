@@ -72,6 +72,7 @@ This is a **beta**, so some features may not work perfectly. The app tells you w
 
 In 1.0.0-beta.10:
 
+- Skills that come ready without a flash on the quickslot, such as Hoyoung's Cudgel skips, don't register as ready, so they give no alerts. Burst and Mini Burst are the exception: they are read by their cooldown number.
 - Classes whose skill or buff icons look very similar might run into issues, with one icon taken for another.
 - The damage graph has had little use in real fights, so a use or a phase can be missed or counted wrongly. You can rename, merge and delete phases by hand.
 - The banner styles and Edit Layout tools have been little tried in game.
