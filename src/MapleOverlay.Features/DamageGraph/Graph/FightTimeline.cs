@@ -91,6 +91,58 @@ internal static class BurstWindows
         return gone.Count == 0 ? fight : fight with { Marks = [.. fight.Marks.Where(m => !gone.Contains(m))] };
     }
 
+    /// <summary>A burst button that isn't ready this long after it should have been is on a longer cooldown.</summary>
+    private const double ReadyLate = 2;
+
+    /// <summary>
+    /// The fight with a burst in place of each mini burst that the cooldowns show was one: the mini burst's button came ready
+    /// again and the burst's didn't, though after a mini burst both do. The number on the burst's slot, which
+    /// tells them apart as the fight is saved, can be misread in the burst's own effects. A mini burst pressed while the burst
+    /// was still cooling from an earlier use stays one.
+    /// </summary>
+    public static SavedFight WithBurstsByReady(SavedFight fight)
+    {
+        var marks = fight.Marks.Where(m => IsBurstButton(m.Id) && m.Type is FightMarkTypes.SkillUsed or FightMarkTypes.SkillReady).OrderBy(m => m.Seconds).ToList();
+        var pair = BurstCooldowns.PairWithin.TotalSeconds;
+        var slack = BurstCooldowns.Slack.TotalSeconds;
+        var (shortest, longest) = (BurstCooldowns.MiniBurst.From.TotalSeconds - slack, BurstCooldowns.MiniBurst.To.TotalSeconds + slack);
+        var full = BurstCooldowns.Burst.To.TotalSeconds;
+        var bursts = new HashSet<FightMark>();
+        double? lastBurst = null;
+        foreach (var use in marks.Where(m => m.Type == FightMarkTypes.SkillUsed))
+        {
+            var at = use.Seconds;
+            if (use.Id == BurstCooldowns.BurstId)
+            {
+                lastBurst = at;
+                continue;
+            }
+            if (marks.Exists(m => m.Type == FightMarkTypes.SkillUsed && m.Id == BurstCooldowns.BurstId && Math.Abs(m.Seconds - at) <= pair))
+            {
+                continue; // one use, kind not known: the icons may tell
+            }
+            double? Ready(string id) => marks.Where(m => m.Type == FightMarkTypes.SkillReady && m.Id == id && m.Seconds > at).Select(m => (double?)m.Seconds).FirstOrDefault();
+            if (Ready(BurstCooldowns.MiniBurstId) is not { } mini || mini - at < shortest || mini - at > longest || Ready(BurstCooldowns.BurstId) is not { } burst)
+            {
+                continue;
+            }
+            // When the burst's button would be ready at the latest had this been a mini burst. A burst from before the log
+            // can't be known; in a boss fight there is none, as cooldowns start over on entering.
+            var due = lastBurst is { } last ? Math.Max(mini, last + full)
+                : fight.Kind == FightKind.Boss ? mini : Math.Max(mini, at - shortest + full);
+            due += ReadyLate;
+            var next = marks.Where(m => m.Type == FightMarkTypes.SkillUsed && m.Seconds > at + pair).Select(m => m.Seconds).DefaultIfEmpty(fight.Seconds).First();
+            if (burst > due && next > due
+                && !fight.Marks.Any(m => m.Type == FightMarkTypes.SkillsUnseen && m.Seconds > at + shortest && m.Seconds < due)) // it could have come ready unseen
+            {
+                bursts.Add(use);
+                lastBurst = at;
+            }
+        }
+        return bursts.Count == 0 ? fight
+            : fight with { Marks = [.. fight.Marks.Select(m => bursts.Contains(m) ? m with { Id = BurstCooldowns.BurstId } : m)] };
+    }
+
     /// <summary>
     /// Each window runs from the use for the burst's length, until the next one or the fight's end at most, so no damage
     /// counts twice. The buff icons tell which burst it was where the buttons don't, and make a window where no use was
