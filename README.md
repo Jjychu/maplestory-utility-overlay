@@ -14,7 +14,7 @@ A small Windows overlay for MapleStory (GMS, PC). It shows alerts on top of the 
 
 You need Windows (tested on Windows 11) and MapleStory (GMS, PC) in **windowed or borderless** mode. Exclusive fullscreen doesn't work.
 
-1. From [MapleOverlay 1.0.0-beta.7](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.7), download `MapleOverlay-1.0.0-beta.7-win-x64.zip`.
+1. From [MapleOverlay 1.0.0-beta.8](https://github.com/Jjychu/maplestory-utility-overlay/releases/tag/v1.0.0-beta.8), download `MapleOverlay-1.0.0-beta.8-win-x64.zip`.
 2. Unzip it and run `MapleOverlay.exe`. There is nothing else to install.
 3. The build isn't signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**.
 
@@ -70,12 +70,14 @@ This is a **beta**, so some features may not work perfectly. The app tells you w
 
 ## Known Issues
 
-In 1.0.0-beta.7:
+In 1.0.0-beta.8:
 
 - Classes whose skill or buff icons look very similar might run into issues, with one icon taken for another.
 - The damage graph has had little use in real fights, so a use or a phase can be missed or counted wrongly. You can rename, merge and delete phases by hand.
 - The banner styles and Edit Layout tools have been little tried in game.
-- Setting up what to look for on a video is new in this beta. Ascent and Ring of Restraint picked that way haven't been checked on a real recording yet, and the window uses a lot of memory while it is open.
+- Most moving glows are drawn in a new way in this beta, and some look a little different. Most of them, Play Once, and Smooth or Choppy have not been tried in game yet.
+- Grouping saved fights by character and boss is new in this beta and has had little use.
+- Setting up what to look for on a video has had little use. Ascent and Ring of Restraint picked that way haven't been checked on a real recording yet, and the window uses a lot of memory while it is open.
 - A mini-game with its own HP bar between boss phases shows up as a jump in the boss HP line.
 - A skill reused and reset again almost at once, for example while holding its key, can be missed.
 - If the settings file can't be read at start, the app looks empty. The file is kept, and restarting brings everything back.
