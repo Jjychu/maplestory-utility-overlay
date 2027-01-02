@@ -97,6 +97,57 @@ So the detectors don't cause the spike, and icon glows cost little once they are
 - **Display scaling:** sizes are in WPF's units, so the parts are as large as WPF's above 100% too. Not tried at another scaling.
 - **Not checked:** the nine in a fight, and the game's frame rate with them.
 
+**The moving glows that WPF still draws** (`GlowCostBenchmark.Drawn`, 2027-01-02, the game running, the overlay closed, median of 3 rounds). App CPU in percent of one core and the app's graphics card use; `dwm.exe` was within 10 points of nothing for all, and each took 70-100 ms to open:
+
+| Once up | App CPU | Graphics card, app |
+|---|---|---|
+| Bloom | 27.5 | 7.1 |
+| Raven flock | 24.8 | 23.9 |
+| Constellation drift | 24.3 | 7.9 |
+| Chaos claws | 22.3 | 18.5 |
+| Talisman burst | 21.1 | 16.1 |
+| Talisman burn | 19.6 | 2.5 |
+| Last second | 19.3 | 3.4 |
+| Spell circle | 17.6 | 4.2 |
+| **Diamond dust** | 17.2 | **81.1** |
+| Petal gust | 16.0 | 6.2 |
+| Collapsing star | 15.9 | 5.0 |
+| Blade flurry | 15.7 | 7.5 |
+| Mist | 14.9 | 6.4 |
+| Chaos burst | 12.4 | 5.9 |
+| Speed lines | 8.8 | 3.8 |
+
+The six that draw in and then hold still (Blade cuts, Constellation, Blossom branch, Thorn briar, Bamboo grove, Gilded deco) take 21-55 for the 0.6-1.3 s they draw in, then about 1: not worth rebuilding.
+
+**Diamond dust repaired** (2027-01-02): it was faint by a `PushOpacity` for each of its 170 specks, each a layer of its own for the graphics card. Faint by its colour instead it looks the same and takes 6.3 instead of 81.1.
+
+**The 14 of these that are rebuilt** (`GlowCostBenchmark.Sketched`, 2027-01-02, the game and the overlay running, median of 3 rounds; "nothing" 0.8 + 25.0). Speed lines stays on WPF, as it is cheap and redrawn 12 times a second on purpose:
+
+| | CPU, WPF | CPU, composition | Graphics card, WPF | Graphics card, composition | Open, WPF | Open, composition |
+|---|---|---|---|---|---|---|
+| Bloom | 27.9 + 24.8 | 0.9 + 34.0 | 11.6 | 1.8 | 82 ms | 29 ms |
+| Last second | 18.8 + 31.6 | 0.8 + 33.6 | 6.2 | 4.4 | 78 ms | 79 ms |
+| Chaos claws | 24.0 + 28.1 | 0.9 + 35.9 | 21.8 | 0.9 | 75 ms | 48 ms |
+| Blade flurry | 16.2 + 31.6 | 0.9 + 32.7 | 11.2 | 2.5 | 80 ms | 17 ms |
+| Raven flock | 25.1 + 30.7 | 0.9 + 41.7 | 26.5 | 10.9 | 79 ms | 20 ms |
+| Talisman burst | 18.6 + 31.6 | 0.8 + 36.5 | 12.7 | 4.3 | 80 ms | 129 ms |
+| Chaos burst | 15.6 + 25.3 | 0.8 + 29.2 | 8.5 | 3.1 | 77 ms | 94 ms |
+| Talisman burn | 15.7 + 23.9 | 0.8 + 29.2 | 4.0 | 4.2 | 72 ms | 175 ms |
+| Constellation drift | 25.6 + 24.8 | 0.9 + 42.7 | 11.9 | 2.6 | 77 ms | 37 ms |
+| Spell circle | 16.6 + 23.8 | 0.8 + 36.6 | 7.7 | 6.2 | 81 ms | 82 ms |
+| Mist | 15.2 + 26.8 | 0.9 + 39.0 | 10.8 | 0.7 | 78 ms | 30 ms |
+| Collapsing star | 15.3 + 24.8 | 0.9 + 39.0 | 9.2 | 2.3 | 78 ms | 81 ms |
+| Petal gust | 16.2 + 25.4 | 0.8 + 40.9 | 10.4 | 2.3 | 79 ms | 24 ms |
+| Diamond dust (after its repair; a later run) | 17.4 + 27.2 | 0.9 + 42.4 | 10.6 | 1.7 | 82 ms | 51 ms |
+
+- **How:** each look's own formulas are sampled into key frames (`CompositionParts.Play`), with one only where the way bends; the ones that build up and burst play one round of it over and over.
+- **CPU in all:** 7 to 18 points less for the first nine rows, about the same for the rest. Those move at the screen's rate instead of 20 pictures a second for the same cost.
+- **A group of parts that fades as one costs the graphics card a lot, also when it is small:** Diamond dust in 32 small fading clumps took 16.5, as single parts 1.7.
+- **The two talismans and Chaos burst open slower than with WPF** (up to 0.1 s more on the UI thread), as all their pictures are drawn first.
+- **What looks different:** Constellation drift's chain sways as one; Mist slides and doesn't change shape; Talisman burst breaks into 40 shards instead of 80; the claws have no bright picture as they land; Collapsing star's dust comes in 24 swirls; Spell circle lights up in pieces; Diamond dust has 72 stars that twinkle more often. The rest is the same by eye on pictures of the screen. The looks go round the same few seconds again where WPF's drew new random numbers.
+- **Choppy on purpose saves nothing:** Bloom and Petal gust held still between 12 or 20 steps a second cost the same as at the full rate (`dwm.exe` 39.4 and 45.0 at 12, 38.5 and 40.9 at the full rate). So a frame rate setting would be for the look only.
+- **Not checked:** these 14 in a fight, and the game's frame rate with them.
+
 ## Scope
 
 - **In (step 1):** the composition window, uploading pictures, Corner blooms, a rebuilt Sandstorm, every option these two have now (colour, strength, speed, motion, fades, corners, repeat), the fallback, measurements, tests.

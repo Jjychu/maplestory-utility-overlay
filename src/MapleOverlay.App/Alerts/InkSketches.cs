@@ -233,13 +233,15 @@ internal static partial class Sketches
     private const double StarRadius = PaperWidth * 0.37, StarY = PaperHeight * 0.02;
 
     /// <summary><paramref name="q"/> runs 0 to 1: the frame and marks, the star's five strokes, then the ring.</summary>
-    private static void Ink(DrawingContext y, double q, Paint c)
+    /// <param name="only">Draws just one piece of it: 0 the frame, 1-5 the marks, 6 the wave, 7-11 the star's strokes, 12 the ring.</param>
+    private static void Ink(DrawingContext y, double q, Paint c, int? only = null)
     {
+        bool Shown(int piece) => only is null || only == piece;
         const double w = PaperWidth, h = PaperHeight, body = -0.05, rim = -0.62;
         double Part(double a, double b) => Clamp((q - a) / (b - a));
 
         var f = Part(0, 0.14);
-        if (f > 0)
+        if (f > 0 && Shown(0))
         {
             foreach (var (d, width) in new[] { (11.0, 3.0), (17.0, 1.2) })
             {
@@ -257,17 +259,19 @@ internal static partial class Sketches
         };
         for (var i = 0; i < marks.Length; i++)
         {
+            if (!Shown(1 + i)) continue;
             var (a, b, a2, b2, width, sag) = marks[i];
             Brush(y, Bend(a, b, a2, b2, sag, 30), width, Ease(Part(0.03 + i * 0.025, 0.1 + i * 0.025)), c, 60 + i, hairs: 9, dry: 0.4, body, rim);
         }
         var wave = Enumerable.Range(0, 61).Select(i => new Point(Math.Sin(i / 60.0 * Tau * 2.5) * 40 * (1 - i / 60.0 * 0.55), 128 + i / 60.0 * 66)).ToArray();
-        Brush(y, wave, 11, Ease(Part(0.1, 0.24)), c, 70, hairs: 9, dry: 0.35, body, rim);
+        if (Shown(6)) Brush(y, wave, 11, Ease(Part(0.1, 0.24)), c, 70, hairs: 9, dry: 0.35, body, rim);
 
         var star = StarPoints(StarRadius, StarY);
         for (var i = 0; i < 5; i++)
         {
             var part = Part(0.22 + i * 0.115, 0.22 + i * 0.115 + 0.11);
             if (part <= 0) break;
+            if (!Shown(7 + i)) continue;
             Point from = star[i], to = star[i + 1];
             var over = (to - from) * 0.05;
             from -= over;
@@ -275,7 +279,7 @@ internal static partial class Sketches
             Brush(y, Bend(from.X, from.Y, to.X, to.Y, i % 2 != 0 ? 4 : -4, 50), 19, Ease(part), c, 80 + i, hairs: 22, dry: 0.42, body, rim);
         }
         var last = Part(0.82, 1);
-        if (last <= 0) return;
+        if (last <= 0 || !Shown(12)) return;
         var ring = Enumerable.Range(0, 81).Select(i =>
         {
             var g = -1.2 + i / 80.0 * Tau * 0.97;

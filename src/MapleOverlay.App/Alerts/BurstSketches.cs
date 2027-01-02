@@ -389,18 +389,23 @@ internal static partial class Sketches
             x.Pop();
         }
         Emblem(x, Turn(c, 180));
-        var face = new Typeface(new FontFamily("Georgia, Times New Roman"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         for (var i = 0; i < 12; i++)
         {
             var k = lit(i);
             var spot = Polar(i * Tau / 12 - Tau / 4, r * 0.74); // round the face, each standing upright
             x.PushTransform(new TranslateTransform(spot.X, spot.Y));
             if (k > 0.02) GlowAt(x, 0, 0, 34, c, 0.8 * k);
-            var text = new FormattedText(Numerals[i], CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight, face, 29,
-                Brush(c[0.65 + 0.35 * k, 0.8 + 0.15 * k]), 1.0);
-            x.DrawText(text, new Point(-text.Width / 2, 1 - text.Height / 2));
+            Numeral(x, i, k, c);
             x.Pop();
         }
+    }
+
+    private static void Numeral(DrawingContext x, int i, double k, Paint c)
+    {
+        var face = new Typeface(new FontFamily("Georgia, Times New Roman"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        var text = new FormattedText(Numerals[i], CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight, face, 29,
+            Brush(c[0.65 + 0.35 * k, 0.8 + 0.15 * k]), 1.0);
+        x.DrawText(text, new Point(-text.Width / 2, 1 - text.Height / 2));
     }
 
     private static Action<DrawingContext, double, double> ClockScreen(Paint c)

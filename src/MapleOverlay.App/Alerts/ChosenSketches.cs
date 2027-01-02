@@ -414,19 +414,64 @@ internal static partial class Sketches
         return new Gash(mass, tongues, dark, pale, core, arms, shreds, specks);
     }
 
+    /// <summary>The hottest part of a slash: a red glow gets a hot yellow core, as in the preview.</summary>
+    private static Color Hot(Paint c, double al, double l = 0.72) => c.R >= 0xE0 && c.G <= 0x50 && c.B <= 0x50
+        ? Color.FromArgb((byte)Math.Round(Clamp(al) * 255), 255, (byte)Math.Round(150 + l * 105), (byte)Math.Round(40 + l * 150))
+        : c[al, l];
+
+    private static void SlashPiece(DrawingContext x, Point[] points, double length, double w, Color color, double sx = 1, double sy = 1, double mid = 0) =>
+        Fill(x, color, points.Select(p => new Point(p.X * length * sx, (mid + (p.Y - mid) * sy) * w)).ToArray());
+
+    private static void SlashSmear(DrawingContext x, Gash q, double length, double w, double smear, bool flash, Paint c)
+    {
+        void Put(Point[] points, Color color, double sx = 1) => SlashPiece(x, points, length, w, color, sx);
+        x.DrawGeometry(Brush(c[1, -0.94]), null, Shape(s =>
+        {
+            // the dark hook behind the claw
+            s.BeginFigure(new Point(-length * 0.3, -w * 0.5), isFilled: true, isClosed: true);
+            s.QuadraticBezierTo(new Point(-length * 0.62, -w * 0.9), new Point(-length * 0.56, w * 0.5), isStroked: false, isSmoothJoin: false);
+            s.QuadraticBezierTo(new Point(-length * 0.47, w * 0.1), new Point(-length * 0.28, w * 0.55), isStroked: false, isSmoothJoin: false);
+        }));
+        foreach (var f in q.Tongues) Put(f, flash ? Hot(c, 1, 0.6) : c[1, 0]);
+        Put(q.Mass, flash ? Hot(c, 1, 0.55) : c[0.96, -0.12]);
+        if (!flash)
+        {
+            foreach (var f in q.Dark) Put(f, c[0.8, -0.8]);
+            foreach (var f in q.Pale) Put(f, Hot(c, 0.9, 0.5));
+        }
+        Put(q.Core, Hot(c, 1, 0.55 + 0.4 * smear), 0.45 + 0.3 * smear);
+    }
+
+    private static void SlashArms(DrawingContext x, Gash q, double length, double w, double burn, double dark, Paint c)
+    {
+        foreach (var (v, len, points) in q.Arms)
+        {
+            var thin = 1 - burn * 0.6;
+            SlashPiece(x, points, length, w, c[0.94, -0.95], len, 1.25 * thin, v);
+            if (burn < 1) SlashPiece(x, points, length, w, Hot(c, 1 - burn, 0.45), len * 0.965, 0.92 * thin, v);
+            SlashPiece(x, points, length, w, c[1, -0.04 - 0.55 * dark], len * 0.95, 0.72 * thin * (1 - burn * 0.35), v);
+        }
+    }
+
+    private static void SlashShreds(DrawingContext x, Gash q, double length, double w, double d, Paint c)
+    {
+        foreach (var f in q.Shreds) SlashPiece(x, f, length, w, c[1, -0.95], d, d);
+    }
+
+    private static void SlashSpecks(DrawingContext x, Gash q, double length, double w, double fly, Paint c)
+    {
+        foreach (var (u, v, z, l) in q.Specks)
+        {
+            var e = z * w * 0.055;
+            x.DrawRectangle(Brush(l > 0.6 ? Hot(c, 1, 0.8) : c[1, l > 0.3 ? 0 : -0.5]), null, new Rect(u * length * (0.7 + 0.5 * fly), v * w * (0.5 + 0.7 * fly), e * 1.6, e));
+        }
+    }
+
     /// <summary>A slash that lands at once, is a thick smear until about 0.3 s, scratches until about 1 s and black shreds after.</summary>
     private static void ChaosSlash(DrawingContext x, double a, double b, double g, double length, double w, double age, int k, Paint c)
     {
         if (age is < 0 or > 1.45) return;
         var q = Gashes[k % 6];
-        // A red glow gets a hot yellow core, as in the preview.
-        var red = c.R >= 0xE0 && c.G <= 0x50 && c.B <= 0x50;
-        Color Hot(double al, double l = 0.72) => red
-            ? Color.FromArgb((byte)Math.Round(Clamp(al) * 255), 255, (byte)Math.Round(150 + l * 105), (byte)Math.Round(40 + l * 150))
-            : c[al, l];
-        void Put(Point[] points, Color color, double sx = 1, double sy = 1, double mid = 0) =>
-            Fill(x, color, points.Select(p => new Point(p.X * length * sx, (mid + (p.Y - mid) * sy) * w)).ToArray());
-
         Move(x, a, b, g);
         x.PushTransform(new ScaleTransform(1, k % 2 != 0 ? -1 : 1));
         double reach = 0.35 + 0.65 * Ease(age / 0.07), smear = 1 - Soft(0.16, 0.42, age), burn = Soft(0.45, 1.15, age);
@@ -435,50 +480,26 @@ internal static partial class Sketches
             x.PushTransform(new ScaleTransform(reach, 0.75 + 0.25 * smear));
             var flash = age < 0.05;
             x.PushOpacity(smear * 0.9);
-            x.DrawGeometry(Brush(c[1, -0.94]), null, Shape(s =>
-            {
-                // the dark hook behind the claw
-                s.BeginFigure(new Point(-length * 0.3, -w * 0.5), isFilled: true, isClosed: true);
-                s.QuadraticBezierTo(new Point(-length * 0.62, -w * 0.9), new Point(-length * 0.56, w * 0.5), isStroked: false, isSmoothJoin: false);
-                s.QuadraticBezierTo(new Point(-length * 0.47, w * 0.1), new Point(-length * 0.28, w * 0.55), isStroked: false, isSmoothJoin: false);
-            }));
-            foreach (var f in q.Tongues) Put(f, flash ? Hot(1, 0.6) : c[1, 0]);
-            Put(q.Mass, flash ? Hot(1, 0.55) : c[0.96, -0.12]);
-            if (!flash)
-            {
-                foreach (var f in q.Dark) Put(f, c[0.8, -0.8]);
-                foreach (var f in q.Pale) Put(f, Hot(0.9, 0.5));
-            }
-            Put(q.Core, Hot(1, 0.55 + 0.4 * smear), 0.45 + 0.3 * smear);
+            SlashSmear(x, q, length, w, smear, flash, c);
             Back(x);
         }
         double arms = Soft(0.06, 0.25, age), fade = 1 - Soft(0.95, 1.45, age);
         if (arms > 0)
         {
             x.PushOpacity(arms * fade);
-            foreach (var (v, len, points) in q.Arms)
-            {
-                var thin = 1 - burn * 0.6;
-                Put(points, c[0.94, -0.95], len, 1.25 * thin, v);
-                if (burn < 1) Put(points, Hot(1 - burn, 0.45), len * 0.965, 0.92 * thin, v);
-                Put(points, c[1, -0.04 - 0.55 * Soft(0.75, 1.4, age)], len * 0.95, 0.72 * thin * (1 - burn * 0.35), v);
-            }
+            SlashArms(x, q, length, w, burn, Soft(0.75, 1.4, age), c);
             x.Pop();
         }
         if (age > 0.12)
         {
             x.PushOpacity(Math.Min(1, (age - 0.12) * 6) * fade * 0.9);
             var d = 1 + (age - 0.12) * 0.3;
-            foreach (var f in q.Shreds) Put(f, c[1, -0.95], d, d);
+            SlashShreds(x, q, length, w, d, c);
             x.Pop();
         }
         var fly = Ease(age / 0.9);
         x.PushOpacity((1 - Soft(0.5, 1.3, age)) * 0.95);
-        foreach (var (u, v, z, l) in q.Specks)
-        {
-            var e = z * w * 0.055;
-            x.DrawRectangle(Brush(l > 0.6 ? Hot(1, 0.8) : c[1, l > 0.3 ? 0 : -0.5]), null, new Rect(u * length * (0.7 + 0.5 * fly), v * w * (0.5 + 0.7 * fly), e * 1.6, e));
-        }
+        SlashSpecks(x, q, length, w, fly, c);
         Back(x, 4);
     }
 
@@ -522,7 +543,7 @@ internal static partial class Sketches
 
     // ----- ravens and diamond dust -----
 
-    private static void Raven(DrawingContext x, double z, double flap, Color body, Color rim)
+    private static void Raven(DrawingContext x, double z, double flap, Color body, Color rim, bool wings = true, bool trunk = true)
     {
         var u = Math.Sin(flap);
         Geometry Wing(double s) => Shape(g =>
@@ -535,7 +556,7 @@ internal static partial class Sketches
                     new(-0.4 + s * 0.06, -0.4 * u), new(-0.48, -0.24 * u + 0.08), new(-0.28, 0.06),
                 ], isStroked: true, isSmoothJoin: false);
         });
-        var trunk = Shape(g =>
+        var middle = Shape(g =>
         {
             g.BeginFigure(new Point(0.86, 0), isFilled: true, isClosed: true);
             g.LineTo(new Point(0.64, -0.05), isStroked: true, isSmoothJoin: false);
@@ -544,7 +565,7 @@ internal static partial class Sketches
             g.PolyLineTo([new(-0.92, -0.03), new(-0.84, 0.06), new(-0.94, 0.13), new(-0.45, 0.13)], isStroked: true, isSmoothJoin: false);
             g.QuadraticBezierTo(new Point(0.1, 0.22), new Point(0.5, 0.08), isStroked: true, isSmoothJoin: false);
         });
-        Geometry[] parts = [Wing(1.6), Wing(0), trunk];
+        Geometry[] parts = [.. wings ? [Wing(1.6), Wing(0)] : Array.Empty<Geometry>(), .. trunk ? [middle] : Array.Empty<Geometry>()];
         x.PushTransform(new ScaleTransform(z, z));
         foreach (var (color, width) in new[] { (rim, 0.09), (body, 0.0) })
         {
@@ -605,7 +626,6 @@ internal static partial class Sketches
     private static void DustScreen(DrawingContext x, double h, double t, Paint c, bool edges)
     {
         const double w = ScreenWidth;
-        var speck = Brush(c[0.8, 0.6]);
         for (var i = 0; i < 170; i++)
         {
             var r = Rng(i * 13 + 5);
@@ -618,10 +638,10 @@ internal static partial class Sketches
             {
                 continue;
             }
-            x.PushOpacity(k * (0.35 + 0.65 * twinkle));
-            if (twinkle > 0.12) Star(x, a, b, (5 + r() * 15) * twinkle, c);
-            else x.DrawEllipse(speck, null, new Point(a, b), 1.6, 1.6);
-            x.Pop();
+            // Faint by its colour: a PushOpacity for each speck took the graphics card 81% of its time.
+            var strength = k * (0.35 + 0.65 * twinkle);
+            if (twinkle > 0.12) Star(x, a, b, (5 + r() * 15) * twinkle, c, strength);
+            else x.DrawEllipse(Brush(c[0.8 * strength, 0.6]), null, new Point(a, b), 1.6, 1.6);
         }
     }
 

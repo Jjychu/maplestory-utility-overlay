@@ -106,6 +106,33 @@ public class GlowCostBenchmark(ITestOutputHelper output)
         ]),
     ]);
 
+    /// <summary>The moving screen glows that WPF still draws: once up, and as they draw in for those that then hold still.</summary>
+    [Fact]
+    public void Drawn() => Run((flash, _) =>
+    [
+        new("nothing", () => () => { }) { Length = 2000 },
+        .. Enum.GetValues<ScreenGlowPattern>()
+            .Where(p => !ScreenBorder.IsStill(p) && ScreenBorder.Composed(Gold, p, false, 1, (int)ScreenCorners.All) is null)
+            .SelectMany(p => (Scene[])(Sketches.SettleSeconds(p) is { } settle
+                ?
+                [
+                    Composable(flash, false, p, p.ToString(), "opening", repeat: false) with { Settle = 0, Length = (int)(settle * 1000) },
+                    Composable(flash, false, p, p.ToString(), "holding still", repeat: false) with { Settle = 2000 },
+                ]
+                : [Composable(flash, false, p, p.ToString(), "up", repeat: false) with { Length = 2000 }])),
+    ]);
+
+    /// <summary>The sketched looks that Windows moves against the same ones by WPF, for about a whole round of those that burst.</summary>
+    [Fact]
+    public void Sketched() => Run((flash, _) =>
+    [
+        new("nothing", () => () => { }) { Length = 2000 },
+        .. Enum.GetValues<ScreenGlowPattern>()
+            .Where(p => Sketches.Moved(Gold, p, (int)ScreenCorners.All) is not null)
+            .SelectMany(p => new[] { false, true }.Select(composed =>
+                Composable(flash, composed, p, p.ToString(), "up", repeat: false) with { Settle = 300, Length = 3200 })),
+    ]);
+
     private static Scene Sand(FlashService flash, bool composed, string part) => Composable(flash, composed, ScreenGlowPattern.Sandstorm, "Sandstorm", part, repeat: false);
 
     private static Scene Blooms(FlashService flash, bool composed, string part, bool repeat) => Composable(flash, composed, ScreenGlowPattern.CornerBlooms, "Corner blooms", part, repeat);
