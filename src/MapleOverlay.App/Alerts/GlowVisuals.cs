@@ -146,7 +146,7 @@ internal static class GlowMotion
 /// <see cref="GlowGeometry.Spread"/> pixels in from each edge. The animations repeat until the window closes; the
 /// caller fades the whole thing in and out (strength and length).
 /// </summary>
-internal static class GlowVisuals
+internal static partial class GlowVisuals
 {
     private const int HaloSamples = 16;
     private const int OrbitSamples = 60;
@@ -661,14 +661,30 @@ internal static class GlowVisuals
         canvas.Children.Add(Drawn(CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.7), m, m, glow, scale));
         var stars = new Canvas { IsHitTestVisible = false, Effect = new DropShadowEffect { Color = c, ShadowDepth = 0, BlurRadius = Math.Max(2, ring * 1.5), Opacity = 1 } };
         canvas.Children.Add(stars);
-        var random = new Random(3);
         var fill = new SolidColorBrush(Lighten(c, 0.6));
+        foreach (var star in Stars(m, w, h, ring))
+        {
+            AddTwinklingStar(stars, fill, star, speed);
+        }
+        return canvas;
+    }
+
+    /// <summary>The Sparkle stars: where each is, its size, how long its twinkle takes and how far into it (0 to 1) it starts.</summary>
+    private static List<(double X, double Y, double Radius, double Seconds, double Start)> Stars(double m, double w, double h, double ring)
+    {
+        var random = new Random(3);
+        var stars = new List<(double, double, double, double, double)>();
+        void Add(double radius, double x, double y)
+        {
+            var seconds = 0.8 + random.NextDouble() * 0.8;
+            stars.Add((x, y, radius, seconds, random.NextDouble()));
+        }
         for (var i = 0; i < SparkleStars; i++)
         {
             var angle = (i + random.NextDouble() * 0.6) / SparkleStars * 2 * Math.PI;
             var radius = Math.Max(3, ring * (1.1 + random.NextDouble() * 1.1));
             var reach = Math.Max(2, m * 0.45);
-            AddTwinklingStar(stars, fill, radius, m + w / 2 + Math.Cos(angle) * (w / 2 + reach), m + h / 2 + Math.Sin(angle) * (h / 2 + reach), random, speed);
+            Add(radius, m + w / 2 + Math.Cos(angle) * (w / 2 + reach), m + h / 2 + Math.Sin(angle) * (h / 2 + reach));
         }
         // Over the icon: one star in each quarter of the cell, kept clear of the edge.
         for (var i = 0; i < SparkleIconStars; i++)
@@ -676,25 +692,25 @@ internal static class GlowVisuals
             var radius = Math.Max(2.5, ring * (0.8 + random.NextDouble() * 0.6));
             var x = (i % 2 + 0.2 + random.NextDouble() * 0.6) / 2;
             var y = (i / 2 + 0.2 + random.NextDouble() * 0.6) / 2;
-            AddTwinklingStar(stars, fill, radius, m + w * x, m + h * y, random, speed);
+            Add(radius, m + w * x, m + h * y);
         }
-        return canvas;
+        return stars;
     }
 
-    /// <summary>Adds a star centred on (<paramref name="left"/>, <paramref name="top"/>) that fades in while it swells, then fades out, at its own random pace.</summary>
-    private static void AddTwinklingStar(Canvas stars, Brush fill, double radius, double left, double top, Random random, double speed)
+    /// <summary>Adds a star that fades in while it swells, then fades out, at its own random pace.</summary>
+    private static void AddTwinklingStar(Canvas stars, Brush fill, (double X, double Y, double Radius, double Seconds, double Start) at, double speed)
     {
         var star = new Path
         {
-            Data = ScreenBorder.StarGeometry(radius), Fill = fill, Opacity = 0, RenderTransformOrigin = new Point(0, 0),
+            Data = ScreenBorder.StarGeometry(at.Radius), Fill = fill, Opacity = 0, RenderTransformOrigin = new Point(0, 0),
         };
         var grow = new ScaleTransform(1, 1);
         star.RenderTransform = grow;
-        Canvas.SetLeft(star, left);
-        Canvas.SetTop(star, top);
+        Canvas.SetLeft(star, at.X);
+        Canvas.SetTop(star, at.Y);
         stars.Children.Add(star);
-        var period = TimeSpan.FromSeconds(0.8 + random.NextDouble() * 0.8);
-        var begin = TimeSpan.FromSeconds(-random.NextDouble() * period.TotalSeconds);
+        var period = TimeSpan.FromSeconds(at.Seconds);
+        var begin = TimeSpan.FromSeconds(-at.Start * at.Seconds);
         var twinkle = new DoubleAnimationUsingKeyFrames { Duration = period, RepeatBehavior = RepeatBehavior.Forever, BeginTime = begin / speed, SpeedRatio = speed };
         twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
         twinkle.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.3)));
@@ -871,20 +887,24 @@ internal static class GlowVisuals
         var h = target.Height / scale;
         var ring = glow.Ring / scale;
         var canvas = new Canvas { IsHitTestVisible = false };
-        // The halo may be 45 % of the cell, but never more than the margin.
-        var halo = Math.Min(Math.Min(w, h) * 0.45, m * 0.9);
+        var halo = NeonHalo(m, w, h);
         var sign = new Canvas { Width = w + 2 * m, Height = h + 2 * m, IsHitTestVisible = false };
         sign.Children.Add(Drawn(CellBorder(c, w, h, ring, Math.Max(3, halo), ring * 0.9, 1), m, m, glow, scale));
-        var inner = new Border
-        {
-            Width = w - 2 * ring, Height = h - 2 * ring, CornerRadius = new CornerRadius(Math.Max(0, IconCorner(w, h) - ring)), Opacity = 0.6,
-            BorderThickness = new Thickness(Math.Max(1, ring * 0.35)), BorderBrush = Brushes.White,
-        };
-        Place(sign, inner, m + ring, m + ring);
+        Place(sign, NeonLine(w, h, ring), m + ring, m + ring);
         canvas.Children.Add(sign);
         sign.BeginAnimation(UIElement.OpacityProperty, Steps(NeonLoop, TimeSpan.FromMilliseconds(8), NeonLevel, speed));
         return canvas;
     }
+
+    /// <summary>The neon halo's blur: up to 45 % of the cell, but never more than the margin.</summary>
+    private static double NeonHalo(double m, double w, double h) => Math.Min(Math.Min(w, h) * 0.45, m * 0.9);
+
+    /// <summary>The thin white line inside the neon ring.</summary>
+    private static Border NeonLine(double w, double h, double ring) => new()
+    {
+        Width = w - 2 * ring, Height = h - 2 * ring, CornerRadius = new CornerRadius(Math.Max(0, IconCorner(w, h) - ring)), Opacity = 0.6,
+        BorderThickness = new Thickness(Math.Max(1, ring * 0.35)), BorderBrush = Brushes.White,
+    };
 
     // ----- Confetti burst -----
 
@@ -1010,7 +1030,30 @@ internal static class GlowVisuals
         var ring = glow.Ring / scale;
         var canvas = new Canvas { IsHitTestVisible = false };
         Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.7, 0.85), m, m);
+        foreach (var (x, fall, size, seconds, start) in Petals(m, w, h, ring))
+        {
+            var petal = Petal(c, size);
+            var spin = new RotateTransform();
+            var move = new TranslateTransform();
+            petal.RenderTransform = new TransformGroup { Children = { spin, move } };
+            petal.Opacity = 0;
+            canvas.Children.Add(petal);
+            var period = TimeSpan.FromSeconds(seconds);
+            // Each starts part way down: begun in the past, so no key frame pair straddles the jump back to the top.
+            DoubleAnimationUsingKeyFrames Falling(Func<double, double> value) => Sampled(period, 24, t => value(t / period), -period * start, speed);
+            move.BeginAnimation(TranslateTransform.XProperty, Falling(l => x + Math.Sin(l * 8) * ring));
+            move.BeginAnimation(TranslateTransform.YProperty, Falling(l => m * 0.2 + fall * l));
+            spin.BeginAnimation(RotateTransform.AngleProperty, Falling(l => 540 * l));
+            petal.BeginAnimation(UIElement.OpacityProperty, Falling(PetalOpacity));
+        }
+        return canvas;
+    }
+
+    /// <summary>The petals: the line each falls along, how far, its size, how long it takes and how far down (0 to 1) it starts.</summary>
+    private static List<(double X, double Fall, double Size, double Seconds, double Start)> Petals(double m, double w, double h, double ring)
+    {
         var random = new Random(5);
+        var petals = new List<(double, double, double, double, double)>();
         for (var i = 0; i < PetalCount; i++)
         {
             // Every third petal falls over the top edge and fades a quarter of the way down; the others go down a side.
@@ -1018,22 +1061,9 @@ internal static class GlowVisuals
             var side = i % 2 == 0 ? m - ring : m + w + ring;
             var x = top ? m + w * random.NextDouble() : side + (random.NextDouble() - 0.5) * m * 0.6;
             var fall = top ? m + h * 0.25 : h + m * 1.6;
-            var petal = Petal(c, ring * (0.8 + 0.5 * random.NextDouble()));
-            var spin = new RotateTransform();
-            var move = new TranslateTransform();
-            petal.RenderTransform = new TransformGroup { Children = { spin, move } };
-            petal.Opacity = 0;
-            canvas.Children.Add(petal);
-            var period = TimeSpan.FromSeconds(1.8 + random.NextDouble());
-            // Each starts part way down: begun in the past, so no key frame pair straddles the jump back to the top.
-            var begin = -period * random.NextDouble();
-            DoubleAnimationUsingKeyFrames Falling(Func<double, double> value) => Sampled(period, 24, t => value(t / period), begin, speed);
-            move.BeginAnimation(TranslateTransform.XProperty, Falling(l => x + Math.Sin(l * 8) * ring));
-            move.BeginAnimation(TranslateTransform.YProperty, Falling(l => m * 0.2 + fall * l));
-            spin.BeginAnimation(RotateTransform.AngleProperty, Falling(l => 540 * l));
-            petal.BeginAnimation(UIElement.OpacityProperty, Falling(PetalOpacity));
+            petals.Add((x, fall, ring * (0.8 + 0.5 * random.NextDouble()), 1.8 + random.NextDouble(), random.NextDouble()));
         }
-        return canvas;
+        return petals;
     }
 
     // ----- Butterfly -----
@@ -1067,12 +1097,26 @@ internal static class GlowVisuals
         var canvas = new Canvas { IsHitTestVisible = false };
         Place(canvas, CellBorder(c, w, h, ring, Math.Max(3, ring * 2), ring * 0.6, 0.75), m, m);
 
-        var size = WingSize(m, ring);
-        var light = Lighten(c, 0.35);
-        var fill = new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B));
         var beat = new ScaleTransform(1, 1);
         var fly = new TranslateTransform();
         var body = new Canvas { IsHitTestVisible = false, RenderTransform = fly };
+        foreach (var wing in Wings(c, WingSize(m, ring)))
+        {
+            wing.RenderTransform = beat;
+            body.Children.Add(wing);
+        }
+        canvas.Children.Add(body);
+        beat.BeginAnimation(ScaleTransform.ScaleXProperty, Sampled(WingBeat, 10, t => 0.3 + 0.7 * Math.Abs(Math.Cos(t / WingBeat * Math.PI)), speed: speed));
+        fly.BeginAnimation(TranslateTransform.XProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).X, speed: speed));
+        fly.BeginAnimation(TranslateTransform.YProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).Y, speed: speed));
+        return canvas;
+    }
+
+    /// <summary>The butterfly's two wings, spread, either side of (0, 0).</summary>
+    private static IEnumerable<System.Windows.Shapes.Path> Wings(Color c, double size)
+    {
+        var light = Lighten(c, 0.35);
+        var fill = new SolidColorBrush(Color.FromArgb(235, light.R, light.G, light.B));
         foreach (var side in new[] { -1, 1 })
         {
             var figure = new PathFigure { StartPoint = new Point(0, 0), IsClosed = true };
@@ -1081,13 +1125,8 @@ internal static class GlowVisuals
             var geometry = new PathGeometry();
             geometry.Figures.Add(figure);
             geometry.Freeze();
-            body.Children.Add(new System.Windows.Shapes.Path { Data = geometry, Fill = fill, Stroke = Brushes.White, StrokeThickness = 0.8, RenderTransform = beat });
+            yield return new System.Windows.Shapes.Path { Data = geometry, Fill = fill, Stroke = Brushes.White, StrokeThickness = 0.8 };
         }
-        canvas.Children.Add(body);
-        beat.BeginAnimation(ScaleTransform.ScaleXProperty, Sampled(WingBeat, 10, t => 0.3 + 0.7 * Math.Abs(Math.Cos(t / WingBeat * Math.PI)), speed: speed));
-        fly.BeginAnimation(TranslateTransform.XProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).X, speed: speed));
-        fly.BeginAnimation(TranslateTransform.YProperty, Sampled(ButterflyLap, 48, t => ButterflyAt(t / ButterflyLap, w, h, m, ring).Y, speed: speed));
-        return canvas;
     }
 
     /// <summary>A soft dot: nearly white in the middle, then the colour, then nothing, so it needs no blur.</summary>

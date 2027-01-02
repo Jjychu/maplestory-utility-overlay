@@ -722,60 +722,6 @@ internal static partial class Sketches
         if (hit > 0) Flash(x, c, 0.8 * (1 - hit / 0.16), 0.95);
     }
 
-    /// <summary>Unseen blades strike the frame and throw sparks.</summary>
-    private static void ClashIcon(DrawingContext x, double t, Paint c)
-    {
-        Base(x, c, 0.4 + 0.35 * Math.Exp(-Wrap(t, 0.42) * 6));
-        Burst(t + 0.01, 1 / 0.42, 4, (i, age, r) =>
-        {
-            var (a, b, heading) = Around(i * 0.382 + r() * 0.06, -0.03, -0.03, 1.06, 1.06);
-            var away = heading - Tau / 4;
-            if (age >= 1) return;
-            for (var k = 0; k < 15; k++)
-            {
-                double g = away + (r() - 0.5) * 2.7, speed = 0.25 + r() * 0.42, z = 0.3 + r() * 0.7;
-                Point At(double v) => new(a + Math.Cos(g) * speed * Ease(v), b + Math.Sin(g) * speed * Ease(v) + v * v * 0.3);
-                var u = age / z;
-                if (u >= 1) continue;
-                x.DrawLine(Line(c[1 - u * u, 0.3 + 0.6 * r()], 0.05 * (1 - u * 0.7), PenLineCap.Round), At(Math.Max(0, u - 0.22)), At(u));
-            }
-            var spark = 1 - age / 0.2;
-            if (spark <= 0) return;
-            Move(x, a, b, (heading + 0.4));
-            Star(x, 0, 0, 0.42 * spark + 0.06, c);
-            Back(x);
-        });
-    }
-
-    /// <summary>Streaks spiral in, then the icon lights up.</summary>
-    private static void VortexIcon(DrawingContext x, double t, Paint c)
-    {
-        const double cycle = 1.3;
-        var u = Wrap(t, cycle) / cycle;
-        Halo(x, 1, 0.3, c, 0.35 + 0.55 * Math.Exp(-u * 5));
-        Outside(x, 1, ReachShare);
-        for (var i = 0; i < 16; i++)
-        {
-            var r = Rng(i + 3);
-            var f = Wrap(t / 0.8 + r(), 1);
-            var g0 = i / 16.0 * Tau + r() * 0.3;
-            Point At(double q)
-            {
-                var g = g0 + q * 2.1;
-                var radius = SquareEdge(g) * 0.5 + 0.3 + (1 - q) * 0.42;
-                return new Point(0.5 + Math.Cos(g) * radius, 0.5 + Math.Sin(g) * radius);
-            }
-            var streak = Enumerable.Range(0, 10).Select(k => At(Math.Max(0, f - 0.36 + k * 0.04))).ToArray();
-            x.PushOpacity(Math.Min(1, f * 5));
-            Taper(x, streak, 0, 0.13, c[0.5, 0]);
-            Taper(x, streak, 0, 0.065, c[1, 0.75]);
-            x.Pop();
-        }
-        x.Pop();
-        Ring(x, 1, c, 1, 0.06 + 0.05 * Math.Exp(-u * 6));
-        Flash(x, c, 0.55 * Math.Exp(-u * 11), 0.9);
-    }
-
     /// <summary>Six slashes tear across the icon, then clear.</summary>
     private static void BurstIcon(DrawingContext x, double t, Paint c)
     {
