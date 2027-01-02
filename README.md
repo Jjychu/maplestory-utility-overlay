@@ -10,8 +10,6 @@ A small Windows overlay for MapleStory (GMS, PC). It shows alerts on top of the 
 
 **It only reads the screen.** The overlay takes pictures of the game window and looks for icons. It never reads game memory, never injects into the game, and never sends keys, clicks or macros to it. It captures the game the way Window Capture does in OBS, but it also recognizes icons and alerts you, which OBS doesn't.
 
-**Nexon hasn't approved it.** Nexon's [terms](https://www.nexon.com/main/en/legal/tou) and its [reminder about third-party software](https://www.nexon.com/maplestory/news/general/23657/false) are broad and don't say whether an overlay like this is allowed. Penalties go up to a permanent ban, so don't use it on an account you can't afford to lose.
-
 ## Install
 
 You need Windows (tested on Windows 11) and MapleStory (GMS, PC) in **windowed or borderless** mode. Exclusive fullscreen doesn't work.
