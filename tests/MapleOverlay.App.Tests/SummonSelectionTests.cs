@@ -24,6 +24,8 @@ public class SummonSelectionTests
 {
     private sealed record Setup(Window Window, SummonSettingsView View, SummonSettings Settings, SkillSelectionTests.Actions Actions)
     {
+        public required RealAlerts Alerts { get; init; }
+
         public Summon Janus => Settings.Find(SummonSettings.JanusId)!;
 
         public Summon Shower => Settings.Find(SummonSettings.ErdaShowerId)!;
@@ -68,7 +70,8 @@ public class SummonSelectionTests
             settings.AddClassSummon($"Pet {(char)('A' + i)}")!.Slot = new QuickslotSlot(0, i);
         }
         var actions = new SkillSelectionTests.Actions();
-        var view = new SummonSettingsView(settings, _ => { }, alerts: new RealAlerts(), actions: actions);
+        var alerts = new RealAlerts();
+        var view = new SummonSettingsView(settings, _ => { }, alerts: alerts, actions: actions);
         var host = new Grid { Children = { view } };
         host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/MapleOverlay;component/Theme/Theme.xaml", UriKind.Relative) });
         host.SetResourceReference(Panel.BackgroundProperty, "Theme.Bg");
@@ -82,12 +85,37 @@ public class SummonSelectionTests
         try
         {
             Rest();
-            test(new Setup(window, view, settings, actions));
+            test(new Setup(window, view, settings, actions) { Alerts = alerts });
         }
         finally
         {
             window.Close();
         }
+    });
+
+    [Fact]
+    public void Several_summons_can_test_their_screen_effect_and_cancel_saves_once() => OnPage(3, page =>
+    {
+        var shared = (FakeAlertServices)page.Alerts.Flash;
+        page.Added[1].BorderGlow = true;
+        page.Pick([.. page.Added]);
+        var test = Named<Button>(page.Detail, "TestButton");
+        foreach (var (tab, shown) in new[] { ("Alerts", false), ("Glow", false), ("Border", true) })
+        {
+            page.Open(tab);
+            Assert.Equal(shown, test.IsVisible);
+        }
+        Click(test);
+        Assert.Single(shared.Borders);
+
+        foreach (var summon in page.Added)
+        {
+            (summon.BorderGlow, summon.GlowColor) = (true, "#123456");
+        }
+        var saves = 0;
+        page.Settings.PropertyChanged += (_, _) => saves++;
+        page.View.CancelSelecting();
+        Assert.Equal(1, saves);
     });
 
     private static Visibility Shown(Setup page, string name) => Named<FrameworkElement>(page.View, name).Visibility;
@@ -107,7 +135,7 @@ public class SummonSelectionTests
         Assert.Equal([page.Janus, page.Added[1]], page.View.Edited);
         Assert.Equal([2, 1, 1, 1, 2], icons.Select(i => (int)i.BorderThickness.Left));
         Assert.Equal("2 Summons Selected", Named<TextBlock>(page.Detail, "NameText").Text);
-        foreach (var gone in new[] { "TestButton", "SummonIcon", "RenameButton", "SlotRow", "CalibrateSummonButton", "GlowPreview" })
+        foreach (var gone in new[] { "SummonIcon", "RenameButton", "SlotRow", "CalibrateSummonButton", "GlowPreview" })
         {
             Assert.Null(LogicalTreeHelper.FindLogicalNode(page.Detail, gone));
         }

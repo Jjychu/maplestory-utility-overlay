@@ -1497,7 +1497,7 @@ public sealed class SkillNotifierSettings : IRecentColors
     {
         if (e.PropertyName is not (nameof(WatchedSkill.IsCalibrated) or nameof(WatchedSkill.Status)))
         {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            ChangesTogether.Then(this, name, () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name)));
         }
     }
 
@@ -1958,7 +1958,8 @@ public sealed class SkillNotifierSettings : IRecentColors
         }
     }
 
-    private void RaiseSkillsChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Skills)));
+    private void RaiseSkillsChanged() =>
+        ChangesTogether.Then(this, nameof(Skills), () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Skills))));
 }
 
 /// <summary>What the module section keeps when skills are per character: the values every character shares.</summary>
